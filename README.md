@@ -48,6 +48,29 @@ uv run ty check
 uv run pytest
 ```
 
+## Releases
+
+Releases are automated with
+[python-semantic-release](https://python-semantic-release.readthedocs.io/)
+from Conventional Commits on `main`: `feat:` bumps minor, `fix:` bumps
+patch, and a `BREAKING CHANGE:` footer bumps major. The release workflow
+runs the full CI matrix first, then stamps the version
+(`pyproject.toml` + `src/tucli/__init__.py`), updates `CHANGELOG.md`,
+tags, creates a GitHub Release with the built distributions, and
+publishes to PyPI via
+[Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC,
+no PyPI token is stored in this repository).
+
+One-time setup before the first release (maintainer only):
+
+1. Create the GitHub repository and push `main`.
+2. On PyPI, add a Trusted Publisher for project `tucli` (or a pending
+   publisher if the project does not exist yet) with owner
+   `bressanmarcos`, repository `tucli`, workflow `release.yml`, and
+   environment `pypi`.
+3. Optionally protect the `pypi` environment in the GitHub repository
+   settings.
+
 ## Contributing
 
 Device profiles live side by side in `src/tucli/devices/`: there is no

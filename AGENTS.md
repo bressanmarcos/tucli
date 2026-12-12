@@ -55,6 +55,16 @@ uv run pytest        # tests (fixtures only; no live account in CI)
 
 All four must pass before committing.
 
+## Releases
+
+- Versioning is automated by python-semantic-release from Conventional
+  Commits on `main`: never bump `version`/`__version__` or edit
+  `CHANGELOG.md` by hand.
+- `.github/workflows/release.yml` gates on the reusable CI workflow,
+  then tags, creates the GitHub Release, and publishes to PyPI via
+  Trusted Publishing (OIDC, environment `pypi`). Never add a PyPI token
+  or any other publishing secret to the repo or workflows.
+
 ## Layout
 
 ```
