@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and local configuration: never commit keys or sessions
+.env
+*.session.json
+session.json
+devices.json
+tinytuya.json
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
