@@ -47,6 +47,14 @@ uv run pytest        # tests
 
 All four must pass before committing.
 
+## Releases
+
+- Versioning is automated by python-semantic-release from Conventional
+  Commits on `main`; it maintains the version and `CHANGELOG.md`.
+- `.github/workflows/release.yml` gates on the reusable CI workflow,
+  then tags, creates the GitHub Release, and publishes to PyPI via
+  Trusted Publishing (OIDC, environment `pypi`).
+
 ## Layout
 
 ```
