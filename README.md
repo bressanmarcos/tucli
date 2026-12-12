@@ -33,23 +33,34 @@ uv tool install "tucli[local]"   # with local LAN transport
 ## Usage
 
 ```bash
-tucli setup                  # extract app credentials into .env
+tucli setup smartlife.apk    # extract app credentials into .env
 tucli login
+tucli homes
 tucli devices
-tucli vacuum clean --rooms "Living room"
-tucli --local lamp on
+tucli use "Living room lamp"
+tucli lamp on
+tucli lamp brightness 60
+tucli vacuum rooms
+tucli vacuum clean --rooms "Living room,Kitchen"
+tucli feeder feed --portions 2
+tucli dps list
+tucli dps set switch_led on
+tucli --local lamp off
 ```
 
-Global options: `--profile` selects the app profile, `--local` talks to
-devices over the LAN instead of the cloud, and `--json` prints
-machine-readable output.
+Devices are picked by name (exact or partial) or id, and `tucli use`
+saves a default. Global options: `--profile` selects the app profile,
+`--local` talks to devices over the LAN instead of the cloud (with
+`--host`/`--port` overrides for isolated networks), `--home` restricts
+lookup to one home, and `--json` prints machine-readable output.
 
 ## Setup and credentials
 
 `tucli` ships with no app credentials: each white-label app has its
-own key/secret pair in its APK. `tucli setup` extracts them into a
-`.env` file; or copy `.env.example` to `.env` and fill it in yourself.
-Never commit `.env`.
+own key/secret pair in its APK. `tucli setup <app.apk>` extracts them
+into `~/.config/tucli/<profile>.env`; or copy `.env.example` to `.env`
+and fill it in yourself. Sessions and the selected device live in
+`~/.config/tucli/<profile>/`. Never commit `.env`.
 
 ## Development
 
