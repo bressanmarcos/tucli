@@ -87,7 +87,7 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["D", "ANN"]
+"tests/**/*.py" = ["D", "ANN", "RUF012"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
