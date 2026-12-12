@@ -19,6 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Home Automation",
     "Topic :: Utilities",
+    "Typing :: Typed",
 ]
 dependencies = [
     "click>=8.1",
@@ -36,6 +37,9 @@ tucli = "tucli.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/bressanmarcos/tucli"
+Repository = "https://github.com/bressanmarcos/tucli"
+Issues = "https://github.com/bressanmarcos/tucli/issues"
+Changelog = "https://github.com/bressanmarcos/tucli/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
