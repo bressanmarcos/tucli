@@ -1,0 +1,662 @@
+"""Laser robot vacuum profile (category ``sd``).
+
+Room, spot and zone cleaning go through the ``command_trans`` data
+point as framed binary commands, followed by the mode and the go
+switch. Map room labels come from the map file the robot stores in
+the cloud.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any, ClassVar
+from urllib.parse import quote
+
+import httpx
+import lz4.block
+
+from tucli.devices.base import DeviceProfile
+from tucli.errors import TucliError
+
+if TYPE_CHECKING:
+    from tucli.client import TuyaClient
+    from tucli.schema import DeviceSchema
+    from tucli.transport import Transport
+
+SUCTION_LEVELS = ("closed", "gentle", "normal", "strong")
+
+CISTERN_LEVELS = ("closed", "low", "middle", "high")
+
+DIRECTIONS = ("forward", "turn_left", "turn_right", "stop")
+
+
+class VacuumProfile(DeviceProfile):
+    """Laser robot vacuums."""
+
+    name = "vacuum"
+    categories = ("sd",)
+    aliases: ClassVar[dict[str, tuple[str, ...]]] = {
+        "go": ("switch_go", "power_go"),
+        "pause": ("pause",),
+        "charge": ("switch_charge",),
+        "mode": ("mode",),
+        "status": ("status",),
+        "battery": ("battery_percentage", "electricity_left"),
+        "suction": ("suction",),
+        "cistern": ("cistern",),
+        "seek": ("seek",),
+        "volume": ("volume_set",),
+        "command_trans": ("command_trans",),
+        "direction": ("direction_control",),
+        "do_not_disturb": ("do_not_disturb", "switch_disturb"),
+        "break_clean": ("break_clean",),
+        "dust_collection_num": ("dust_collection_num",),
+        "dust_collection_switch": ("dust_collection_switch",),
+    }
+
+    def status(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+    ) -> dict[str, Any]:
+        """Return a friendly status summary.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to read from.
+
+        Returns:
+            Summary mapping.
+        """
+        dps = transport.get_dps()
+        values: dict[str, Any] = {}
+        for friendly in (
+            "status",
+            "mode",
+            "battery",
+            "suction",
+            "cistern",
+            "volume",
+        ):
+            try:
+                code = self.code_for(schema, friendly)
+            except TucliError:
+                continue
+            values[friendly] = dps.get(schema.id_for(code))
+        return {
+            "device_id": schema.device_id,
+            "name": schema.name,
+            "online": schema.online,
+            "values": values,
+        }
+
+    def start(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        mode: str = "smart",
+    ) -> Any:
+        """Start cleaning.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            mode: Cleaning mode.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"mode": mode, "go": True})
+
+    def pause(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        paused: bool = True,
+    ) -> Any:
+        """Pause or resume cleaning.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            paused: True to pause, False to resume.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"pause": paused})
+
+    def dock(self, schema: DeviceSchema, transport: Transport) -> Any:
+        """Send the robot back to its dock.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"charge": True})
+
+    def find(self, schema: DeviceSchema, transport: Transport) -> Any:
+        """Make the robot beep.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"seek": True})
+
+    def set_suction(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        level: str,
+    ) -> Any:
+        """Set suction level.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            level: One of :data:`SUCTION_LEVELS`.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: For an unknown level.
+        """
+        if level not in SUCTION_LEVELS:
+            raise TucliError(f"suction must be one of: {', '.join(SUCTION_LEVELS)}")
+        return self.publish(schema, transport, {"suction": level})
+
+    def set_cistern(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        level: str,
+    ) -> Any:
+        """Set mop water level.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            level: One of :data:`CISTERN_LEVELS`.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: For an unknown level.
+        """
+        if level not in CISTERN_LEVELS:
+            raise TucliError(f"cistern must be one of: {', '.join(CISTERN_LEVELS)}")
+        return self.publish(schema, transport, {"cistern": level})
+
+    def set_volume(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        percent: int,
+    ) -> Any:
+        """Set voice volume.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            percent: Volume from 0 to 100.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When out of range.
+        """
+        if not 0 <= percent <= 100:
+            raise TucliError("volume must be between 0 and 100")
+        return self.publish(schema, transport, {"volume": percent})
+
+    def clean_rooms(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        room_ids: list[int],
+        *,
+        clean_times: int = 1,
+    ) -> Any:
+        """Clean selected rooms by id.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            room_ids: Room ids from the map.
+            clean_times: Passes per room.
+
+        Returns:
+            Transport result.
+        """
+        return self._command_then_go(
+            schema,
+            transport,
+            encode_room_clean(room_ids, clean_times=clean_times),
+            "select_room",
+        )
+
+    def clean_spot(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        x: float,
+        y: float,
+        *,
+        origin: tuple[float, float] = (0.0, 0.0),
+    ) -> Any:
+        """Clean around one map point.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            x: X in map meters.
+            y: Y in map meters.
+            origin: Map origin in meters.
+
+        Returns:
+            Transport result.
+        """
+        return self._command_then_go(
+            schema, transport, encode_spot_clean(x, y, origin=origin), "pose"
+        )
+
+    def clean_zone(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        rect: tuple[float, float, float, float],
+        *,
+        clean_times: int = 1,
+        origin: tuple[float, float] = (0.0, 0.0),
+    ) -> Any:
+        """Clean a rectangular zone.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            rect: ``x1, y1, x2, y2`` in map meters.
+            clean_times: Passes over the zone.
+            origin: Map origin in meters.
+
+        Returns:
+            Transport result.
+        """
+        zones = [rect_points(*rect)]
+        return self._command_then_go(
+            schema,
+            transport,
+            encode_zone_clean(zones, clean_times=clean_times, origin=origin),
+            "zone",
+        )
+
+    def reset_map(self, schema: DeviceSchema, transport: Transport) -> Any:
+        """Reset the map. Destructive: rooms and labels are lost.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(
+            schema,
+            transport,
+            {"command_trans": to_dp_base64(encode_reset_map())},
+        )
+
+    def map_rooms(
+        self,
+        client: TuyaClient,
+        device_id: str,
+    ) -> list[dict[str, Any]]:
+        """Download the map from cloud storage and list its rooms.
+
+        Args:
+            client: Logged-in client.
+            device_id: Vacuum device id.
+
+        Returns:
+            Rooms as ``{"room_id": int, "name": str}`` mappings.
+
+        Raises:
+            TucliError: When no map can be downloaded.
+        """
+        cfg = client.storage_config(device_id)
+        keys: list[str] = []
+        common = (cfg.get("pathConfig") or {}).get("common") or ""
+        if common:
+            base = common.rstrip("/")
+            keys.extend([f"{base}/layout/lay.bin", f"{base}/lay.bin"])
+        history = client.storage_files(device_id, limit=8)
+        rows = history.get("datas") if isinstance(history, dict) else None
+        for row in rows or []:
+            if isinstance(row, dict) and row.get("file"):
+                keys.append(str(row["file"]))
+        last_error: Exception | None = None
+        for key in dict.fromkeys(keys):
+            try:
+                response = httpx.get(_signed_get_url(cfg, key), timeout=60.0)
+                if response.status_code == 200 and response.content[:1] != b"<":
+                    rooms = decode_map_rooms(response.content)
+                    if rooms:
+                        return rooms
+            except Exception as exc:
+                last_error = exc
+        raise TucliError(f"could not download the vacuum map: {last_error}")
+
+    def _command_then_go(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        command_hex: str,
+        mode: str,
+    ) -> Any:
+        steps = [
+            {
+                schema.id_for(self.code_for(schema, "command_trans")): to_dp_base64(
+                    command_hex
+                )
+            },
+            {schema.id_for(self.code_for(schema, "mode")): mode},
+            {schema.id_for(self.code_for(schema, "go")): True},
+        ]
+        return transport.set_sequence(steps)
+
+
+def decode_map_rooms(data: bytes) -> list[dict[str, Any]]:
+    """Extract room ids and labels from a map binary (lay.bin).
+
+    Args:
+        data: Map file content.
+
+    Returns:
+        Rooms as ``{"room_id": int, "name": str}`` mappings.
+    """
+    if not data or data[:1] == b"<":
+        return []
+    hexd = data.hex()
+    version = int(hexd[0:2], 16)
+    header_len = 52 if version == 3 else 48
+    header = hexd[:header_len]
+    width = int(header[10:14], 16)
+    height = int(header[14:18], 16)
+    before = int(header[header_len - 12 : header_len - 4], 16)
+    after = int(header[header_len - 4 : header_len], 16)
+    if width <= 0 or height <= 0:
+        return []
+    pixels = width * height
+    body = hexd[header_len:]
+    if after > 0:
+        compressed = bytes.fromhex(body[: after * 2])
+        try:
+            plain = lz4.block.decompress(
+                compressed, uncompressed_size=max(before, pixels + 1024)
+            )
+        except Exception:
+            plain = lz4.block.decompress(compressed, uncompressed_size=before * 4)
+    else:
+        plain = bytes.fromhex(body)
+    blob = bytes(plain[pixels : pixels + 100 * 1024])
+    if len(blob) < 2:
+        return []
+    count = blob[1]
+    rooms: list[dict[str, Any]] = []
+    offset = 2
+    for _ in range(count):
+        if offset + 47 > len(blob):
+            break
+        room_id = (blob[offset] << 8) | blob[offset + 1]
+        name_len = blob[offset + 26]
+        name_hex = blob[offset + 27 : offset + 27 + name_len].hex() if name_len else ""
+        rooms.append(
+            {
+                "room_id": room_id,
+                "name": _room_name(name_hex) or f"room_{room_id}",
+            }
+        )
+        vert_count = blob[offset + 46]
+        offset += 47 + vert_count * 4
+    return rooms
+
+
+def encode_room_clean(room_ids: list[int], *, clean_times: int = 1) -> str:
+    """Encode a room clean command (0x14).
+
+    Args:
+        room_ids: Room ids from the map.
+        clean_times: Passes per room.
+
+    Returns:
+        Framed command as hex text.
+    """
+    data = f"{clean_times & 0xFF:02x}{len(room_ids) & 0xFF:02x}"
+    data += "".join(f"{room & 0xFF:02x}" for room in room_ids)
+    return encode_standard("14", data)
+
+
+def encode_spot_clean(
+    x: float,
+    y: float,
+    *,
+    origin: tuple[float, float] = (0.0, 0.0),
+) -> str:
+    """Encode a spot clean command (0x16).
+
+    Args:
+        x: X in map meters.
+        y: Y in map meters.
+        origin: Map origin in meters.
+
+    Returns:
+        Framed command as hex text.
+    """
+    hx, hy = xy_to_hex(x, y, origin=origin)
+    return encode_standard("16", hx + hy)
+
+
+def encode_zone_clean(
+    zones: list[list[tuple[float, float]]],
+    *,
+    clean_times: int = 1,
+    origin: tuple[float, float] = (0.0, 0.0),
+) -> str:
+    """Encode a zone clean command (0x28).
+
+    Args:
+        zones: Polygons of map-meter points.
+        clean_times: Passes per zone.
+        origin: Map origin in meters.
+
+    Returns:
+        Framed command as hex text.
+    """
+    data = f"{clean_times & 0xFF:02x}{len(zones) & 0xFF:02x}"
+    for points in zones:
+        data += f"{len(points) & 0xFF:02x}"
+        for px, py in points:
+            hx, hy = xy_to_hex(px, py, origin=origin)
+            data += hx + hy
+    return encode_standard("28", data)
+
+
+def encode_reset_map() -> str:
+    """Encode a map reset command (0x42).
+
+    Returns:
+        Framed command as hex text.
+    """
+    return encode_standard("42", "01")
+
+
+def rect_points(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+) -> list[tuple[float, float]]:
+    """Return rectangle corners as a polygon.
+
+    Args:
+        x1: First corner X.
+        y1: First corner Y.
+        x2: Opposite corner X.
+        y2: Opposite corner Y.
+
+    Returns:
+        Four corners in order.
+    """
+    xmin, xmax = sorted((x1, x2))
+    ymin, ymax = sorted((y1, y2))
+    return [(xmin, ymin), (xmax, ymin), (xmax, ymax), (xmin, ymax)]
+
+
+def encode_standard(cmd: str, data_hex: str = "", *, version: str = "0") -> str:
+    """Frame a command_trans command as hex.
+
+    Args:
+        cmd: Command byte as two hex chars.
+        data_hex: Payload as hex.
+        version: Framing version, ``0`` or ``1``.
+
+    Returns:
+        Framed command as hex text.
+    """
+    body = cmd + data_hex
+    if version == "1":
+        length = f"{len(body) // 2:08x}"
+        ver = "01"
+    else:
+        length = f"{len(body) // 2:02x}"
+        ver = "00"
+    return "aa" + ver + length + body + _checksum(body)
+
+
+def to_dp_base64(command_hex: str) -> str:
+    """Encode a framed command for the command_trans data point.
+
+    Args:
+        command_hex: Framed command as hex.
+
+    Returns:
+        Base64 text.
+    """
+    return base64.b64encode(bytes.fromhex(command_hex)).decode("ascii")
+
+
+def xy_to_hex(
+    x: float,
+    y: float,
+    *,
+    origin: tuple[float, float] = (0.0, 0.0),
+    map_scale: int = 1,
+) -> tuple[str, str]:
+    """Convert map meters to protocol hex coordinates.
+
+    Args:
+        x: X in map meters.
+        y: Y in map meters.
+        origin: Map origin in meters.
+        map_scale: Decimal scale of map coordinates.
+
+    Returns:
+        Hex X and hex Y, four chars each.
+    """
+    ox = float(origin[0]) * (10**map_scale)
+    oy = float(origin[1]) * (10**map_scale)
+    hx = (65535 + _deal_scale(x, map_scale) - ox) % 65535
+    hy = (65535 + oy - _deal_scale(y, map_scale)) % 65535
+    return f"{int(hx):04x}", f"{int(hy):04x}"
+
+
+def _room_name(hex_text: str) -> str:
+    try:
+        raw = bytes.fromhex(hex_text)
+    except ValueError:
+        return ""
+    printable = bytes(b for b in raw if b > 31 and b != 127)
+    try:
+        return printable.decode("utf-8").strip("\x00").strip()
+    except UnicodeDecodeError:
+        return printable.decode("latin-1", errors="ignore").strip("\x00").strip()
+
+
+def _signed_get_url(cfg: dict[str, Any], key: str, *, expires: int = 86400) -> str:
+    """Presign a storage GET URL (S3 SigV4)."""
+    bucket = cfg["bucket"]
+    endpoint = cfg["endpoint"]
+    region = cfg["region"]
+    host = f"{bucket}.{endpoint}"
+    now = datetime.now(UTC)
+    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+    datestamp = now.strftime("%Y%m%d")
+    scope = f"{datestamp}/{region}/s3/aws4_request"
+    key = key.lstrip("/")
+    canonical_uri = "/" + key
+    params = {
+        "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+        "X-Amz-Credential": f"{cfg['ak']}/{scope}",
+        "X-Amz-Date": amz_date,
+        "X-Amz-Expires": str(expires),
+        "X-Amz-Security-Token": cfg["token"],
+        "X-Amz-SignedHeaders": "host",
+    }
+    canonical_query = "&".join(
+        f"{quote(k, safe='-_.~')}={quote(v, safe='-_.~')}"
+        for k, v in sorted(params.items())
+    )
+    canonical_request = "\n".join(
+        [
+            "GET",
+            canonical_uri,
+            canonical_query,
+            f"host:{host}\n",
+            "host",
+            "UNSIGNED-PAYLOAD",
+        ]
+    )
+    string_to_sign = "\n".join(
+        [
+            "AWS4-HMAC-SHA256",
+            amz_date,
+            scope,
+            hashlib.sha256(canonical_request.encode()).hexdigest(),
+        ]
+    )
+
+    def _h(key_bytes: bytes, msg: str) -> bytes:
+        return hmac.new(key_bytes, msg.encode(), hashlib.sha256).digest()
+
+    signing_key = _h(
+        _h(_h(_h(("AWS4" + cfg["sk"]).encode(), datestamp), region), "s3"),
+        "aws4_request",
+    )
+    signature = hmac.new(
+        signing_key, string_to_sign.encode(), hashlib.sha256
+    ).hexdigest()
+    return (
+        f"https://{host}{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}"
+    )
+
+
+def _deal_scale(value: float, map_scale: int = 1) -> int:
+    fixed = float(f"{float(value):.{map_scale}f}")
+    return round(fixed * (10**map_scale))
+
+
+def _checksum(payload_hex: str) -> str:
+    total = sum(int(payload_hex[i : i + 2], 16) for i in range(0, len(payload_hex), 2))
+    return f"{total % 256:02x}"
