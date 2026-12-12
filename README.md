@@ -1,5 +1,10 @@
 # tucli: Tuya/Smart Life CLI
 
+[![CI](https://github.com/bressanmarcos/tucli/actions/workflows/ci.yml/badge.svg)](https://github.com/bressanmarcos/tucli/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/tucli)](https://pypi.org/project/tucli/)
+[![Python](https://img.shields.io/pypi/pyversions/tucli)](https://pypi.org/project/tucli/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Unofficial CLI and Python library for the Tuya mobile API (ThingClips),
 built for **Smart Life** first and compatible with other Tuya white-label
 apps (Tuya Smart, KaBuM Smart, Positivo Casa Inteligente, and others) by
@@ -15,6 +20,7 @@ swapping app credentials.
 ```bash
 uv tool install tucli
 uv tool install "tucli[local]" # with local LAN transport
+# or: pip install tucli
 ```
 
 From a checkout:
@@ -73,11 +79,8 @@ One-time setup before the first release (maintainer only):
 
 ## Contributing
 
-Device profiles live side by side in `src/tucli/devices/`: there is no
-contrib/core hierarchy. A new device is one new module plus tests with
-sanitized fixtures. Never include real keys, device IDs, or IPs in code,
-tests, or examples; use obvious placeholders (`YOUR_DEV_ID`,
-`192.168.XX.YY`, `YOUR_LOCAL_KEY`).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Device profiles live side by
+side in `src/tucli/devices/`: there is no contrib/core hierarchy.
 
 ## License
 
