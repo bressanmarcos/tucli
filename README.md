@@ -61,3 +61,4 @@ Device profiles are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Credits
 
 - [TinyTuya](https://github.com/jasonacox/tinytuya): local LAN transport.
+- [eisbaw/babymonitor-client](https://github.com/eisbaw/babymonitor-client): bitmap key decoder, adapted from its MIT-licensed implementation.
