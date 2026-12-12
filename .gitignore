@@ -14,6 +14,8 @@ build/
 
 # Secrets and local configuration: never commit keys or sessions
 .env
+.env.*
+!.env.example
 *.session.json
 session.json
 devices.json
