@@ -1,90 +1,72 @@
-# tucli: Tuya/Smart Life CLI
+<div align="center">
 
-[![CI](https://github.com/bressanmarcos/tucli/actions/workflows/ci.yml/badge.svg)](https://github.com/bressanmarcos/tucli/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/tucli)](https://pypi.org/project/tucli/)
-[![Python](https://img.shields.io/pypi/pyversions/tucli)](https://pypi.org/project/tucli/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg">
+  <img alt="tucli: Tuya / Smart Life CLI" src="docs/assets/logo-dark.svg" width="420">
+</picture>
 
-Unofficial CLI and Python library for the Tuya mobile API (ThingClips),
-built for **Smart Life** first and compatible with other Tuya white-label
-apps (Tuya Smart, KaBuM Smart, Positivo Casa Inteligente, and others) by
-swapping app credentials.
+**Control your Tuya / Smart Life devices from the terminal: cloud or fully local.**
 
-> **Disclaimer:** this project is not affiliated with, endorsed by, or
-> supported by Tuya, Smart Life, or any white-label brand. It talks to the
-> same mobile API the official apps use, with your own account, at your own
-> risk.
+[![CI](https://img.shields.io/github/actions/workflow/status/bressanmarcos/tucli/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/bressanmarcos/tucli/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/tucli?style=flat-square)](https://pypi.org/project/tucli/)
+[![Python](https://img.shields.io/pypi/pyversions/tucli?style=flat-square)](https://pypi.org/project/tucli/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json&style=flat-square)](https://github.com/astral-sh/ruff)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json&style=flat-square)](https://github.com/astral-sh/uv)
+
+[PyPI](https://pypi.org/project/tucli/) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/bressanmarcos/tucli/issues)
+
+</div>
+
+Unofficial CLI and Python library for the Tuya mobile API (ThingClips).
+Not affiliated with Tuya or any white-label brand; uses your own
+account, at your own risk.
 
 ## Installation
 
 ```bash
-uv tool install tucli
-uv tool install "tucli[local]" # with local LAN transport
-# or: pip install tucli
+uv tool install tucli            # or: pip install tucli
+uv tool install "tucli[local]"   # with local LAN transport
 ```
 
-From a checkout:
+## Usage
 
 ```bash
-uv sync
-uv run tucli --help
+tucli setup                  # extract app credentials into .env
+tucli login
+tucli devices
+tucli vacuum clean --rooms "Living room"
+tucli --local lamp on
 ```
+
+Global options: `--profile` selects the app profile, `--local` talks to
+devices over the LAN instead of the cloud, and `--json` prints
+machine-readable output.
 
 ## Setup and credentials
 
-`tucli` ships with **no app credentials**. Each white-label app has its
-own app key/secret pair compiled into its APK; you provide the ones for
-the app your account belongs to (Smart Life by default) through a `.env`
-file. Copy the example and fill it in:
-
-```bash
-cp .env.example .env
-```
-
-`tucli setup` extracts them into `.env`. Never commit your `.env`: it is
-gitignored by default.
+`tucli` ships with no app credentials: each white-label app has its
+own key/secret pair in its APK. `tucli setup` extracts them into a
+`.env` file; or copy `.env.example` to `.env` and fill it in yourself.
+Never commit `.env`.
 
 ## Development
 
 ```bash
-uv sync            # create venv with dev tools (pytest, ruff, ty)
-uv run ruff check .
-uv run ruff format .
-uv run ty check
-uv run pytest
+uv sync
+uv run ruff check . && uv run ruff format .
+uv run ty check && uv run pytest
 ```
-
-## Releases
-
-Releases are automated with
-[python-semantic-release](https://python-semantic-release.readthedocs.io/)
-from Conventional Commits on `main`: `feat:` bumps minor, `fix:` bumps
-patch, and a `BREAKING CHANGE:` footer bumps major. The release workflow
-runs the full CI matrix first, then stamps the version
-(`pyproject.toml` + `src/tucli/__init__.py`), updates `CHANGELOG.md`,
-tags, creates a GitHub Release with the built distributions, and
-publishes to PyPI via
-[Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC,
-no PyPI token is stored in this repository).
-
-One-time setup before the first release (maintainer only):
-
-1. Create the GitHub repository and push `main`.
-2. On PyPI, add a Trusted Publisher for project `tucli` (or a pending
-   publisher if the project does not exist yet) with owner
-   `bressanmarcos`, repository `tucli`, workflow `release.yml`, and
-   environment `pypi`.
-3. Optionally protect the `pypi` environment in the GitHub repository
-   settings.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Device profiles live side by
-side in `src/tucli/devices/`: there is no contrib/core hierarchy.
+Device profiles are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Never paste real credentials, device IDs, or IPs in issues.
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## Credits
 
