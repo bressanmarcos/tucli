@@ -1,0 +1,226 @@
+"""Tests for models, schema, transports and device profiles."""
+
+import pytest
+
+from tucli.devices import FeederProfile, LampProfile, profile_for
+from tucli.devices.vacuum import (
+    VacuumProfile,
+    decode_map_rooms,
+    encode_room_clean,
+    encode_spot_clean,
+    encode_zone_clean,
+    rect_points,
+    to_dp_base64,
+)
+from tucli.errors import AmbiguousDeviceError, DeviceNotFoundError, TucliError
+from tucli.models import Device, parse_devices, parse_homes, resolve_device
+from tucli.schema import coerce_value, parse_schema
+from tucli.transport import CloudTransport, LocalTransport
+
+
+def test_parse_homes_and_devices():
+    homes = parse_homes([{"gid": 1, "name": "Home"}])
+    assert homes[0].gid == "1"
+    devices = parse_devices(
+        {"devices": [{"devId": "YOUR_DEV_ID", "name": "Lamp", "category": "dj"}]},
+        home_id="1",
+        home_name="Home",
+    )
+    assert devices[0].category == "dj"
+    assert devices[0].home_name == "Home"
+
+
+def test_resolve_device():
+    devices = [
+        Device(device_id="aaa", name="Living Lamp"),
+        Device(device_id="bbb", name="Bedroom Lamp"),
+        Device(device_id="ccc", name="Vacuum"),
+    ]
+    assert resolve_device("bbb", devices).name == "Bedroom Lamp"
+    assert resolve_device("vacuum", devices).device_id == "ccc"
+    assert resolve_device("living", devices).device_id == "aaa"
+    with pytest.raises(AmbiguousDeviceError) as exc:
+        resolve_device("lamp", devices)
+    assert len(exc.value.candidates) == 2
+    with pytest.raises(DeviceNotFoundError):
+        resolve_device("nope", devices)
+
+
+def test_schema_and_coerce():
+    schema = parse_schema(detail())
+    assert schema.id_for("switch_go") == "1"
+    assert schema.value("status") == "charge_done"
+    assert schema.values_by_code()["battery_percentage"] == 100
+    assert coerce_value(schema.by_code["switch_go"], "on") is True
+    assert coerce_value(schema.by_code["battery_percentage"], "50") == 50
+    with pytest.raises(TucliError):
+        coerce_value(schema.by_code["battery_percentage"], "500")
+    with pytest.raises(TucliError):
+        coerce_value(schema.by_code["suction"], "turbo")
+
+
+def test_profile_selection():
+    assert profile_for("sd", None).name == "vacuum"
+    assert profile_for("dj", None).name == "lamp"
+    assert profile_for("cwwsq", None).name == "feeder"
+    assert profile_for("unknown", None).name == "generic"
+
+
+def test_vacuum_codecs():
+    assert to_dp_base64(encode_room_clean([11])) == "qgAEFAEBCyE="
+    assert encode_spot_clean(1.0, 2.0).startswith("aa000516")
+    zone = encode_zone_clean([rect_points(0, 0, 1, 1)])
+    assert zone.startswith("aa")
+    assert "28" in zone[6:8]
+
+
+def test_vacuum_clean_rooms_sequence():
+    schema = parse_schema(detail())
+    transport = FakeTransport()
+    VacuumProfile().clean_rooms(schema, transport, [11])
+    steps = transport.sequences[0]
+    assert steps[0] == {"15": "qgAEFAEBCyE="}
+    assert steps[1] == {"4": "select_room"}
+    assert steps[2] == {"1": True}
+
+
+def test_lamp_and_feeder():
+    schema = parse_schema(detail(category="dj"))
+    transport = FakeTransport()
+    lamp = LampProfile()
+    lamp.set_power(schema, transport, True)
+    assert transport.writes[-1] == {"20": True}
+    lamp.set_brightness(schema, transport, 50)
+    assert transport.writes[-1] == {"22": 505}
+    feeder_schema = parse_schema(detail(category="cwwsq"))
+    feeder = FeederProfile()
+    feeder.feed(feeder_schema, transport, 2)
+    assert transport.writes[-1] == {"3": 2}
+    with pytest.raises(TucliError):
+        feeder.feed(feeder_schema, transport, 99)
+
+
+def test_cloud_transport_normalizes():
+    class FakeClient:
+        def dp_get(self, dev_id, gw_id=""):
+            return {"dps": {"1": True}}
+
+        def dp_publish(self, dev_id, dps, gw_id=""):
+            return {"sent": dps}
+
+    transport = CloudTransport(
+        FakeClient(),  # ty: ignore[invalid-argument-type]
+        "YOUR_DEV_ID",
+    )
+    assert transport.get_dps() == {"1": True}
+    assert transport.set_dps({"1": False}) == {"sent": {"1": False}}
+
+
+def test_local_transport_with_fake_device():
+    class FakeDevice:
+        port = 6668
+
+        def status(self):
+            return {"dps": {"1": True, "8": 90}}
+
+        def set_value(self, dp_id, value):
+            return {"dps": {str(dp_id): value}}
+
+    schema = parse_schema(detail())
+    transport = LocalTransport(
+        schema.device_id,
+        "YOUR_LOCAL_KEY",
+        "192.168.XX.YY",
+        device=FakeDevice(),
+    )
+    assert transport.get_dps() == {"1": True, "8": 90}
+    assert transport.set_dps({"1": False}) == {"dps": {"1": False}}
+    with pytest.raises(TucliError):
+        LocalTransport("YOUR_DEV_ID", "", "192.168.XX.YY", device=FakeDevice())
+
+
+def test_decode_map_rooms_empty():
+    assert decode_map_rooms(b"") == []
+    assert decode_map_rooms(b"<html>") == []
+
+
+def detail(category="sd", dps=None):
+    return {
+        "devId": "YOUR_DEV_ID",
+        "name": "Vacuum",
+        "productId": "YOUR_PRODUCT_ID",
+        "category": category,
+        "isOnline": True,
+        "localKey": "YOUR_LOCAL_KEY",
+        "ip": "192.168.XX.YY",
+        "pv": "3.5",
+        "dps": dps or {"1": False, "5": "charge_done", "8": 100},
+        "schema": [
+            {"id": 1, "code": "switch_go", "mode": "rw", "type": "bool"},
+            {"id": 2, "code": "pause", "mode": "rw", "type": "bool"},
+            {"id": 3, "code": "switch_charge", "mode": "rw", "type": "bool"},
+            {
+                "id": 4,
+                "code": "mode",
+                "mode": "rw",
+                "type": "enum",
+                "property": {"range": ["smart", "select_room", "zone", "pose"]},
+            },
+            {
+                "id": 5,
+                "code": "status",
+                "mode": "ro",
+                "type": "enum",
+                "property": {"range": ["charge_done", "cleaning"]},
+            },
+            {
+                "id": 8,
+                "code": "battery_percentage",
+                "mode": "ro",
+                "type": "value",
+                "property": {"min": 0, "max": 100},
+            },
+            {
+                "id": 9,
+                "code": "suction",
+                "mode": "rw",
+                "type": "enum",
+                "property": {"range": ["closed", "gentle", "normal", "strong"]},
+            },
+            {"id": 11, "code": "seek", "mode": "rw", "type": "bool"},
+            {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
+            {"id": 20, "code": "switch_led", "mode": "rw", "type": "bool"},
+            {
+                "id": 22,
+                "code": "bright_value_v2",
+                "mode": "rw",
+                "type": "value",
+                "property": {"min": 10, "max": 1000},
+            },
+            {
+                "id": 3,
+                "code": "manual_feed",
+                "mode": "rw",
+                "type": "value",
+                "property": {"min": 1, "max": 40},
+            },
+        ],
+    }
+
+
+class FakeTransport:
+    def __init__(self, dps=None):
+        self.dps = dps or {}
+        self.writes = []
+        self.sequences = []
+
+    def get_dps(self):
+        return dict(self.dps)
+
+    def set_dps(self, dps):
+        self.writes.append(dps)
+        return {"ok": True}
+
+    def set_sequence(self, steps, *, delay=0.4):
+        self.sequences.append(steps)
+        return {"ok": True}
