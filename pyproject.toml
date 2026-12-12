@@ -40,6 +40,7 @@ Homepage = "https://github.com/bressanmarcos/tucli"
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "python-semantic-release>=10.7.0",
     "ruff>=0.6",
     "ty>=0.0.1a1",
 ]
@@ -85,3 +86,25 @@ convention = "google"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.semantic_release]
+version_toml = ["pyproject.toml:project.version"]
+version_variables = ["src/tucli/__init__.py:__version__"]
+build_command = "uv lock && uv build"
+commit_message = "chore(release): v{version}"
+tag_format = "v{version}"
+major_on_zero = false
+allow_zero_version = true
+assets = ["uv.lock"]
+
+[tool.semantic_release.branches.main]
+match = "main"
+prerelease = false
+
+[tool.semantic_release.changelog.default_templates]
+changelog_file = "CHANGELOG.md"
+output_format = "md"
+
+[tool.semantic_release.publish]
+dist_glob_patterns = ["dist/*"]
+upload_to_vcs_release = true
