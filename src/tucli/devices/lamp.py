@@ -31,6 +31,9 @@ class LampProfile(DeviceProfile):
         "temperature": ("temp_value_v2", "temp_value"),
         "colour": ("colour_data_v2", "colour_data"),
         "music": ("music_data",),
+        "scene": ("scene_data_v2", "scene_data"),
+        "countdown": ("countdown", "countdown_1"),
+        "do_not_disturb": ("do_not_disturb",),
     }
 
     def status(
@@ -49,7 +52,16 @@ class LampProfile(DeviceProfile):
         """
         dps = transport.get_dps()
         values: dict[str, Any] = {}
-        for friendly in ("switch", "mode", "brightness", "temperature", "colour"):
+        for friendly in (
+            "switch",
+            "mode",
+            "brightness",
+            "temperature",
+            "colour",
+            "scene",
+            "countdown",
+            "do_not_disturb",
+        ):
             try:
                 code = self.code_for(schema, friendly)
             except TucliError:
@@ -57,6 +69,8 @@ class LampProfile(DeviceProfile):
             values[friendly] = dps.get(schema.id_for(code))
         if isinstance(values.get("colour"), str):
             values["colour"] = _decode_colour(values["colour"])
+        if isinstance(values.get("scene"), str):
+            values["scene"] = _decode_scene(values["scene"])
         colour: Any = values.get("colour")
         if values.get("mode") == "colour" and isinstance(colour, dict):
             # Like the app panel: in colour mode the brightness slider
@@ -259,6 +273,73 @@ class LampProfile(DeviceProfile):
         """
         return self.publish(schema, transport, {"mode": "white"})
 
+    def set_scene(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        colors: list[str],
+        transition: str = "gradient",
+        interval: int = 30,
+        duration: int = 30,
+    ) -> Any:
+        """Run a scene cycling through colors, like the app effects.
+
+        The lamp firmware executes the scene on its own once written;
+        each color becomes one unit of the scene data point.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            colors: Color names or RGB hex values, in order.
+            transition: How units change: ``static``, ``jump`` or
+                ``gradient``.
+            interval: Switching interval between units, 0 to 100.
+            duration: Unit change duration, 0 to 100.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When a color, transition or timing is invalid.
+        """
+        if not colors:
+            raise TucliError("a scene needs at least one color")
+        if transition not in _TRANSITIONS:
+            names = ", ".join(_TRANSITIONS)
+            raise TucliError(f"unknown transition {transition!r}: use {names}")
+        for label, value in (("interval", interval), ("duration", duration)):
+            if not 0 <= value <= 100:
+                raise TucliError(f"{label} must be between 0 and 100")
+        units = "".join(
+            f"{interval:02x}{duration:02x}{_TRANSITIONS[transition]:02x}"
+            f"{_encode_colour(_parse_color(color))}00000000"
+            for color in colors
+        )
+        return self.publish(schema, transport, {"mode": "scene", "scene": f"00{units}"})
+
+    def set_timer(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        minutes: int,
+    ) -> Any:
+        """Set the countdown timer that turns the lamp off.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            minutes: Minutes until the lamp turns off; 0 cancels.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When out of range.
+        """
+        if not 0 <= minutes <= 1440:
+            raise TucliError("timer must be between 0 and 1440 minutes")
+        return self.publish(schema, transport, {"countdown": minutes * 60})
+
 
 _NAMED_COLORS = {
     "red": (255, 0, 0),
@@ -313,3 +394,34 @@ def _decode_colour(data: str) -> dict[str, int] | str:
     if len(data) != 12:
         return data
     return {"hue": hue, "saturation": saturation, "value": value}
+
+
+_TRANSITIONS = {"static": 0, "jump": 1, "gradient": 2}
+
+
+def _decode_scene(data: str) -> dict[str, Any] | str:
+    """Decode scene data point hex into its color units."""
+    # Scene id byte, then 13-byte units: interval, duration, transition
+    # mode, hue, saturation, value, white brightness, temperature.
+    if len(data) < 28 or (len(data) - 2) % 26:
+        return data
+    try:
+        scene_id = int(data[0:2], 16)
+        units = []
+        for start in range(2, len(data), 26):
+            unit = data[start : start + 26]
+            units.append(
+                {
+                    "interval": int(unit[0:2], 16),
+                    "duration": int(unit[2:4], 16),
+                    "transition": int(unit[4:6], 16),
+                    "hue": int(unit[6:10], 16),
+                    "saturation": int(unit[10:14], 16),
+                    "value": int(unit[14:18], 16),
+                    "brightness": int(unit[18:22], 16),
+                    "temperature": int(unit[22:26], 16),
+                }
+            )
+    except ValueError:
+        return data
+    return {"id": scene_id, "units": units}

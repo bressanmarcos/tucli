@@ -61,6 +61,18 @@ def test_lamp_color_and_white(runner):
     result = runner.invoke(cli, ["lamp", "color", "nope", "Lamp"])
     assert result.exit_code != 0
     assert "unknown color" in result.output
+    result = runner.invoke(cli, ["lamp", "scene", "red", "blue", "--query", "Lamp"])
+    assert result.exit_code == 0, result.output
+    assert FakeClient.published[-1] == (
+        "YOUR_LAMP_ID",
+        {
+            "21": "scene",
+            "25": "001e1e02000003e803e8000000001e1e0200f003e803e800000000",
+        },
+    )
+    result = runner.invoke(cli, ["lamp", "timer", "15", "Lamp"])
+    assert result.exit_code == 0, result.output
+    assert FakeClient.published[-1] == ("YOUR_LAMP_ID", {"26": 900})
 
 
 def test_wrong_profile_device(runner):
@@ -164,6 +176,8 @@ class FakeClient:
                     "property": {"range": ["white", "colour"]},
                 },
                 {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
+                {"id": 25, "code": "scene_data", "mode": "rw", "type": "string"},
+                {"id": 26, "code": "countdown", "mode": "rw", "type": "value"},
                 {
                     "id": 22,
                     "code": "bright_value",
