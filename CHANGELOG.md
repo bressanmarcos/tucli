@@ -2,6 +2,22 @@
 
 <!-- version list -->
 
+## v0.4.0 (2026-12-13)
+
+### Bug Fixes
+
+- **local**: Single-packet writes, nowait frames, version override
+  ([`5d9f022`](https://github.com/bressanmarcos/tucli/commit/5d9f02237c5d8a6b8ca718523c441fe58c19e3e8))
+
+### Features
+
+- **lamp**: Accept PCM audio on stdin for music sync
+  ([`9a629b6`](https://github.com/bressanmarcos/tucli/commit/9a629b6d65a835164722e66966f59c14e5a22888))
+
+- **lamp**: Add music sync from local audio
+  ([`6dd93f1`](https://github.com/bressanmarcos/tucli/commit/6dd93f111cc1c65f80b7478f55a14e2e2aec0d82))
+
+
 ## v0.3.0 (2026-12-13)
 
 ### Build System
