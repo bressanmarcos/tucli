@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.1 (2026-12-13)
+
+### Bug Fixes
+
+- **setup**: Parse dex, manifest and signing block in APK extractor
+  ([`d0b81e9`](https://github.com/bressanmarcos/tucli/commit/d0b81e90bba3da9196b9c838b4047e960008ba50))
+
+
 ## v0.2.0 (2026-12-12)
 
 ### Chores
