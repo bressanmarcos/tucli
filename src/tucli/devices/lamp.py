@@ -16,6 +16,8 @@ class LampProfile(DeviceProfile):
     """Smart lamps and lights."""
 
     name = "lamp"
+    # dj light, dd strip, dc string, fwd ambiance, xdd ceiling,
+    # gyd motion sensor light.
     categories = ("dj", "dd", "dc", "fwd", "xdd", "gyd")
     signature = (
         ("switch_led",),

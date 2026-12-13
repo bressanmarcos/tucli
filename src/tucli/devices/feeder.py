@@ -16,6 +16,7 @@ class FeederProfile(DeviceProfile):
     """Automatic pet feeders."""
 
     name = "feeder"
+    # cwwsq pet feeder, cwysj pet fountain.
     categories = ("cwwsq", "cwysj")
     signature = (
         ("manual_feed",),
