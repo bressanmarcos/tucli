@@ -142,6 +142,8 @@ def test_lamp_and_feeder():
     assert transport.writes[-1] == {"21": "colour", "24": "00f003e803e8"}
     lamp.set_white(schema, transport)
     assert transport.writes[-1] == {"21": "white"}
+    lamp.set_music_frame(schema, transport, 120, 1000, 500)
+    assert transport.writes[-1] == {"21": "music", "27": "1007803e801f400000000"}
     with pytest.raises(TucliError):
         lamp.set_color(schema, transport, "chartreuse-ish")
     colour_transport = FakeTransport({"20": True, "21": "colour", "24": "007803e803e8"})
@@ -185,8 +187,8 @@ def test_local_transport_with_fake_device():
         def status(self):
             return {"dps": {"1": True, "8": 90}}
 
-        def set_value(self, dp_id, value):
-            return {"dps": {str(dp_id): value}}
+        def set_multiple_values(self, data, nowait=False):
+            return {"dps": {str(k): v for k, v in data.items()}}
 
     schema = parse_schema(detail())
     transport = LocalTransport(
@@ -260,6 +262,7 @@ def detail(category="sd", dps=None):
                 "property": {"range": ["white", "colour", "scene", "music"]},
             },
             {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
+            {"id": 27, "code": "music_data", "mode": "wr", "type": "string"},
             {
                 "id": 22,
                 "code": "bright_value_v2",
@@ -287,7 +290,7 @@ class FakeTransport:
     def get_dps(self):
         return dict(self.dps)
 
-    def set_dps(self, dps):
+    def set_dps(self, dps, *, nowait=False):
         self.writes.append(dps)
         return {"ok": True}
 

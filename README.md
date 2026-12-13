@@ -28,6 +28,7 @@ account, at your own risk.
 ```bash
 uv tool install tucli            # or: pip install tucli
 uv tool install "tucli[local]"   # with local LAN transport
+uv tool install "tucli[music]"   # with lamp music sync
 ```
 
 ## Usage
@@ -42,6 +43,8 @@ tucli lamp on
 tucli lamp brightness 60
 tucli lamp color "#ff8800"
 tucli lamp white
+tucli --local lamp music         # sync to the microphone until Ctrl+C
+tucli --local lamp music --source monitor  # sync to what the computer is playing
 tucli vacuum rooms
 tucli vacuum clean --rooms "Living room,Kitchen"
 tucli feeder feed --portions 2

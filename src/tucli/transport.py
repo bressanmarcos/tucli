@@ -24,7 +24,7 @@ class Transport(Protocol):
         """Return current values by data point id."""
         ...
 
-    def set_dps(self, dps: dict[str, Any]) -> Any:
+    def set_dps(self, dps: dict[str, Any], *, nowait: bool = False) -> Any:
         """Write values by data point id."""
         ...
 
@@ -68,11 +68,13 @@ class CloudTransport:
         raw = self.client.dp_get(self.device_id, self.gw_id)
         return _normalize_dps(raw)
 
-    def set_dps(self, dps: dict[str, Any]) -> Any:
+    def set_dps(self, dps: dict[str, Any], *, nowait: bool = False) -> Any:
         """Write values by data point id.
 
         Args:
             dps: Mapping of id to value.
+            nowait: Accepted for symmetry with the local transport;
+                the cloud publish always waits for its result.
 
         Returns:
             Raw publish result.
@@ -160,6 +162,7 @@ class LocalTransport:
         *,
         host: str | None = None,
         port: int = 6668,
+        version: float | None = None,
     ) -> LocalTransport:
         """Build from the local key, IP and protocol version in a session.
 
@@ -171,6 +174,8 @@ class LocalTransport:
             schema: Parsed device detail.
             host: LAN address override.
             port: Local TCP port override.
+            version: Protocol version override, when the session
+                reports none or a wrong one.
 
         Returns:
             The local transport.
@@ -180,7 +185,7 @@ class LocalTransport:
             schema.device_id,
             str(detail.get("localKey") or ""),
             host or str(detail.get("ip") or ""),
-            version=detail.get("pv") or 3.3,
+            version=version or detail.get("pv") or 3.3,
             port=port,
         )
 
@@ -199,19 +204,20 @@ class LocalTransport:
             raise TucliError("device did not report data points over the LAN")
         return {str(k): v for k, v in dps.items()}
 
-    def set_dps(self, dps: dict[str, Any]) -> Any:
-        """Write values by data point id.
+    def set_dps(self, dps: dict[str, Any], *, nowait: bool = False) -> Any:
+        """Write values by data point id, in one packet.
 
         Args:
             dps: Mapping of id to value.
+            nowait: Send without waiting for the device to answer.
+                Music frames use this: the next frame supersedes
+                any answer, and waiting caps the frame rate.
 
         Returns:
             Raw device response.
         """
-        result: Any = None
-        for dp_id, value in dps.items():
-            result = self._check(self._device.set_value(int(dp_id), value))
-        return result
+        data = {int(dp_id): value for dp_id, value in dps.items()}
+        return self._check(self._device.set_multiple_values(data, nowait=nowait))
 
     def set_sequence(
         self,

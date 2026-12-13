@@ -36,6 +36,8 @@ class DeviceProfile:
         schema: DeviceSchema,
         transport: Transport,
         values: dict[str, Any],
+        *,
+        nowait: bool = False,
     ) -> Any:
         """Publish friendly-name values through a transport.
 
@@ -43,6 +45,7 @@ class DeviceProfile:
             schema: Device schema.
             transport: Transport to execute on.
             values: Mapping of friendly name to value.
+            nowait: Send without waiting for the device to answer.
 
         Returns:
             Transport result.
@@ -51,7 +54,7 @@ class DeviceProfile:
             schema.id_for(self.code_for(schema, name)): value
             for name, value in values.items()
         }
-        return transport.set_dps(dps)
+        return transport.set_dps(dps, nowait=nowait)
 
     def read(
         self,

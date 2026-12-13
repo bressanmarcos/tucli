@@ -31,6 +31,7 @@ dependencies = [
 
 [project.optional-dependencies]
 local = ["tinytuya>=1.21"]
+music = ["numpy>=1.26", "sounddevice>=0.4", "soundfile>=0.12"]
 
 [project.scripts]
 tucli = "tucli.cli:main"
@@ -43,6 +44,7 @@ Changelog = "https://github.com/bressanmarcos/tucli/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
+    "numpy>=1.26",
     "pytest>=8",
     "python-semantic-release>=10.7.0",
     "ruff>=0.6",
