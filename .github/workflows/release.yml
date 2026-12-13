@@ -20,15 +20,25 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     outputs:
       released: ${{ steps.semantic-release.outputs.released }}
       version: ${{ steps.semantic-release.outputs.version }}
     steps:
+      # The ruleset on main only lets bypass actors push, and the
+      # default GITHUB_TOKEN cannot be one. The release app is.
+      - name: Create release app token
+        id: release-app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
       - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
+          token: ${{ steps.release-app-token.outputs.token }}
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
@@ -37,7 +47,7 @@ jobs:
       - name: Semantic release
         id: semantic-release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.release-app-token.outputs.token }}
         run: |
           uv run semantic-release version
           if compgen -G "dist/*" > /dev/null; then
