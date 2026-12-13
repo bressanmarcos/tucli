@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import colorsys
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from tucli.devices.base import DeviceProfile
@@ -47,12 +48,19 @@ class LampProfile(DeviceProfile):
         """
         dps = transport.get_dps()
         values: dict[str, Any] = {}
-        for friendly in ("switch", "mode", "brightness", "temperature"):
+        for friendly in ("switch", "mode", "brightness", "temperature", "colour"):
             try:
                 code = self.code_for(schema, friendly)
             except TucliError:
                 continue
             values[friendly] = dps.get(schema.id_for(code))
+        if isinstance(values.get("colour"), str):
+            values["colour"] = _decode_colour(values["colour"])
+        colour: Any = values.get("colour")
+        if values.get("mode") == "colour" and isinstance(colour, dict):
+            # Like the app panel: in colour mode the brightness slider
+            # is the colour value, not the white bright_value.
+            values["brightness"] = colour["value"]
         return {
             "device_id": schema.device_id,
             "name": schema.name,
@@ -84,7 +92,11 @@ class LampProfile(DeviceProfile):
         transport: Transport,
         percent: int,
     ) -> Any:
-        """Set brightness as a percentage of the schema range.
+        """Set brightness, in whichever mode the lamp is in.
+
+        In colour mode this adjusts the colour value, keeping hue and
+        saturation, the same slider the app shows on its colour tab.
+        In white mode it writes the white brightness data point.
 
         Args:
             schema: Device schema.
@@ -99,6 +111,25 @@ class LampProfile(DeviceProfile):
         """
         if not 0 <= percent <= 100:
             raise TucliError("brightness must be between 0 and 100")
+        dps = transport.get_dps()
+        try:
+            mode = dps.get(schema.id_for(self.code_for(schema, "mode")))
+            colour = dps.get(schema.id_for(self.code_for(schema, "colour")))
+        except TucliError:
+            mode, colour = None, None
+        if mode == "colour" and isinstance(colour, str):
+            decoded = _decode_colour(colour)
+            if isinstance(decoded, dict):
+                return self.publish(
+                    schema,
+                    transport,
+                    {
+                        "mode": "colour",
+                        "colour": _encode_colour(
+                            (decoded["hue"], decoded["saturation"], percent * 10)
+                        ),
+                    },
+                )
         code = self.code_for(schema, "brightness")
         prop = schema.by_code[code].prop
         low = int(prop.get("min", 10))
@@ -133,3 +164,101 @@ class LampProfile(DeviceProfile):
         high = int(prop.get("max", 1000))
         value = low + round((high - low) * percent / 100)
         return transport.set_dps({schema.id_for(code): value})
+
+    def set_color(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        color: str,
+    ) -> Any:
+        """Set the lamp color and switch to colour mode.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            color: Color name (``red``, ``orange``, ``yellow``,
+                ``green``, ``cyan``, ``blue``, ``purple``, ``pink``,
+                ``magenta``, ``white``) or RGB hex (``#ff8800``).
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When the color is not recognized.
+        """
+        return self.publish(
+            schema,
+            transport,
+            {"mode": "colour", "colour": _encode_colour(_parse_color(color))},
+        )
+
+    def set_white(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+    ) -> Any:
+        """Switch back to white mode.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"mode": "white"})
+
+
+_NAMED_COLORS = {
+    "red": (255, 0, 0),
+    "orange": (255, 128, 0),
+    "yellow": (255, 255, 0),
+    "green": (0, 255, 0),
+    "cyan": (0, 255, 255),
+    "blue": (0, 0, 255),
+    "purple": (128, 0, 255),
+    "pink": (255, 128, 192),
+    "magenta": (255, 0, 255),
+    "white": (255, 255, 255),
+}
+
+
+def _parse_color(color: str) -> tuple[int, int, int]:
+    """Parse a color name or RGB hex into Tuya HSV (hue, saturation, value)."""
+    text = color.strip().lower()
+    rgb = _NAMED_COLORS.get(text)
+    if rgb is None:
+        digits = text.removeprefix("#")
+        if len(digits) == 3:
+            digits = "".join(ch * 2 for ch in digits)
+        try:
+            value = int(digits, 16)
+        except ValueError:
+            value = -1
+        if len(digits) != 6 or value < 0:
+            names = ", ".join(_NAMED_COLORS)
+            raise TucliError(
+                f"unknown color {color!r}: use a name ({names}) or RGB hex like #ff8800"
+            )
+        rgb = (value >> 16 & 0xFF, value >> 8 & 0xFF, value & 0xFF)
+    hue, saturation, brightness = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+    return round(hue * 360) % 360, round(saturation * 1000), round(brightness * 1000)
+
+
+def _encode_colour(hsv: tuple[int, int, int]) -> str:
+    """Encode HSV as the 12-digit hex the colour data point expects."""
+    hue, saturation, value = hsv
+    return f"{hue:04x}{saturation:04x}{value:04x}"
+
+
+def _decode_colour(data: str) -> dict[str, int] | str:
+    """Decode colour data point hex into hue, saturation and value."""
+    try:
+        hue = int(data[0:4], 16)
+        saturation = int(data[4:8], 16)
+        value = int(data[8:12], 16)
+    except (ValueError, IndexError):
+        return data
+    if len(data) != 12:
+        return data
+    return {"hue": hue, "saturation": saturation, "value": value}

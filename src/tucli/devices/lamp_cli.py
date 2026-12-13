@@ -58,10 +58,32 @@ def lamp_brightness(ctx: CLIContext, percent: int, query: str | None) -> None:
 @click.argument("query", required=False)
 @click.pass_obj
 def lamp_temperature(ctx: CLIContext, percent: int, query: str | None) -> None:
-    """Set white temperature (0 warm to 100 cold)."""
+    """Set white temperature (0 warm to 100 cold, white mode)."""
     ctx.device_action(
         query,
         "lamp",
         lambda p, s, t: p.set_temperature(s, t, percent),
         f"Temperature: {percent}.",
     )
+
+
+@lamp.command("color")
+@click.argument("color")
+@click.argument("query", required=False)
+@click.pass_obj
+def lamp_color(ctx: CLIContext, color: str, query: str | None) -> None:
+    """Set color by name (red, blue, ...) or RGB hex (#ff8800)."""
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: p.set_color(s, t, color),
+        f"Color: {color}.",
+    )
+
+
+@lamp.command("white")
+@click.argument("query", required=False)
+@click.pass_obj
+def lamp_white(ctx: CLIContext, query: str | None) -> None:
+    """Switch back to white mode."""
+    ctx.device_action(query, "lamp", lambda p, s, t: p.set_white(s, t), "White.")

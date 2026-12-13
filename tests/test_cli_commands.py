@@ -48,6 +48,21 @@ def test_lamp_on_and_vacuum_clean_rooms(runner):
     assert {"1": True} in published
 
 
+def test_lamp_color_and_white(runner):
+    result = runner.invoke(cli, ["lamp", "color", "#ff8800", "Lamp"])
+    assert result.exit_code == 0, result.output
+    assert FakeClient.published[-1] == (
+        "YOUR_LAMP_ID",
+        {"21": "colour", "24": "002003e803e8"},
+    )
+    result = runner.invoke(cli, ["lamp", "white", "Lamp"])
+    assert result.exit_code == 0, result.output
+    assert FakeClient.published[-1] == ("YOUR_LAMP_ID", {"21": "white"})
+    result = runner.invoke(cli, ["lamp", "color", "nope", "Lamp"])
+    assert result.exit_code != 0
+    assert "unknown color" in result.output
+
+
 def test_wrong_profile_device(runner):
     result = runner.invoke(cli, ["lamp", "on", "Vacuum"])
     assert result.exit_code != 0
@@ -141,6 +156,14 @@ class FakeClient:
             if vacuum
             else [
                 {"id": 20, "code": "switch_led", "mode": "rw", "type": "bool"},
+                {
+                    "id": 21,
+                    "code": "work_mode",
+                    "mode": "rw",
+                    "type": "enum",
+                    "property": {"range": ["white", "colour"]},
+                },
+                {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
                 {
                     "id": 22,
                     "code": "bright_value",

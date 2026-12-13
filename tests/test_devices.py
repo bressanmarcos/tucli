@@ -134,6 +134,26 @@ def test_lamp_and_feeder():
     assert transport.writes[-1] == {"20": True}
     lamp.set_brightness(schema, transport, 50)
     assert transport.writes[-1] == {"22": 505}
+    lamp.set_color(schema, transport, "red")
+    assert transport.writes[-1] == {"21": "colour", "24": "000003e803e8"}
+    lamp.set_color(schema, transport, "#00ff00")
+    assert transport.writes[-1] == {"21": "colour", "24": "007803e803e8"}
+    lamp.set_color(schema, transport, "blue")
+    assert transport.writes[-1] == {"21": "colour", "24": "00f003e803e8"}
+    lamp.set_white(schema, transport)
+    assert transport.writes[-1] == {"21": "white"}
+    with pytest.raises(TucliError):
+        lamp.set_color(schema, transport, "chartreuse-ish")
+    colour_transport = FakeTransport({"20": True, "21": "colour", "24": "007803e803e8"})
+    status = lamp.status(schema, colour_transport)
+    assert status["values"]["colour"] == {
+        "hue": 120,
+        "saturation": 1000,
+        "value": 1000,
+    }
+    assert status["values"]["brightness"] == 1000
+    lamp.set_brightness(schema, colour_transport, 30)
+    assert colour_transport.writes[-1] == {"21": "colour", "24": "007803e8012c"}
     feeder_schema = parse_schema(detail(category="cwwsq"))
     feeder = FeederProfile()
     feeder.feed(feeder_schema, transport, 2)
@@ -232,6 +252,14 @@ def detail(category="sd", dps=None):
             {"id": 11, "code": "seek", "mode": "rw", "type": "bool"},
             {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
             {"id": 20, "code": "switch_led", "mode": "rw", "type": "bool"},
+            {
+                "id": 21,
+                "code": "work_mode",
+                "mode": "rw",
+                "type": "enum",
+                "property": {"range": ["white", "colour", "scene", "music"]},
+            },
+            {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
             {
                 "id": 22,
                 "code": "bright_value_v2",

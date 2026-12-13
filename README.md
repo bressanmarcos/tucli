@@ -40,6 +40,8 @@ tucli devices
 tucli use "Living room lamp"
 tucli lamp on
 tucli lamp brightness 60
+tucli lamp color "#ff8800"
+tucli lamp white
 tucli vacuum rooms
 tucli vacuum clean --rooms "Living room,Kitchen"
 tucli feeder feed --portions 2
