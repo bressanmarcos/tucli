@@ -8,6 +8,7 @@ from tucli.devices import (
     inferred_category,
     profile_for,
 )
+from tucli.devices.schema import coerce_value, parse_schema
 from tucli.devices.vacuum import (
     VacuumProfile,
     decode_map_rooms,
@@ -19,7 +20,6 @@ from tucli.devices.vacuum import (
 )
 from tucli.errors import AmbiguousDeviceError, DeviceNotFoundError, TucliError
 from tucli.models import Device, parse_devices, parse_homes, resolve_device
-from tucli.schema import coerce_value, parse_schema
 from tucli.transport import CloudTransport, LocalTransport
 
 

@@ -5,7 +5,7 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from tucli import cli as cli_module
+from tucli import cli_context as context_module
 from tucli.cli import cli
 
 
@@ -71,7 +71,7 @@ def runner(tmp_path, monkeypatch):
     state.mkdir()
     (state / "session.json").write_text(json.dumps({"sid": "sid", "ecode": "ecode"}))
     FakeClient.published = []
-    monkeypatch.setattr(cli_module, "TuyaClient", FakeClient)
+    monkeypatch.setattr(context_module, "TuyaClient", FakeClient)
     return CliRunner()
 
 

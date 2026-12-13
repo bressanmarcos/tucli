@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from tucli.errors import TucliError
 
 if TYPE_CHECKING:
-    from tucli.schema import DeviceSchema
+    from tucli.devices.schema import DeviceSchema
     from tucli.transport import Transport
 
 

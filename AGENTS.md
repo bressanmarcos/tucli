@@ -26,10 +26,11 @@ Click for the CLI, uv for project management.
   In classes, public methods come before private ones.
 - **Docstrings and typing:** Google style docstrings, typed public APIs,
   following the patterns already in the code.
-- **Devices:** profiles live in `src/tucli/devices/`. A profile declares
-  the `category`/`product_ids` it handles; the client picks it
-  automatically. Unknown devices fall back to generic schema-driven DPS
-  access.
+- **Devices:** profiles live in `src/tucli/devices/`, with the device
+  schema beside them and each command group in a `<name>_cli.py` next to
+  its profile. A profile declares the `category`/`product_ids` it
+  handles; the client picks it automatically. Unknown devices fall back
+  to generic schema-driven DPS access.
 - **Transports:** device profiles declare DPS/codecs once; execution goes
   through a transport (mobile API, or local LAN via the `[local]` extra /
   TinyTuya). Keep mapping separate from transport.
@@ -59,7 +60,8 @@ All four must pass before committing.
 
 ```
 src/tucli/
-  cli.py        # Click entry point, global options
-  devices/      # device profiles
+  cli.py        # Click entry point, global options, generic commands
+  cli_context.py  # CLIContext: global options and device plumbing
+  devices/      # schema, device profiles and their command groups
 tests/          # pytest
 ```
