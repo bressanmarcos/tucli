@@ -178,7 +178,8 @@ def _insert_signing_block(path, cert):
     signed_data = struct.pack("<I", 0)
     signed_data += struct.pack("<I", 4 + len(cert)) + struct.pack("<I", len(cert))
     signed_data += cert
-    signer = struct.pack("<I", len(signed_data)) + signed_data
+    signer = struct.pack("<I", len(signed_data) + 4)
+    signer += struct.pack("<I", len(signed_data)) + signed_data
     pair_value = struct.pack("<I", len(signer)) + signer
     pair = struct.pack("<QI", 4 + len(pair_value), 0x7109871A) + pair_value
     block_size = len(pair) + 24
