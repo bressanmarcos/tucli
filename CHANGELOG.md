@@ -2,6 +2,52 @@
 
 <!-- version list -->
 
+## v0.3.0 (2026-12-13)
+
+### Build System
+
+- **deps**: Bump actions/checkout from 4 to 7
+  ([`1432f2e`](https://github.com/bressanmarcos/tucli/commit/1432f2e589cd62b72e893bba117c8883c8f4ee76))
+
+- **deps**: Bump actions/download-artifact from 4 to 8
+  ([`9f40cd7`](https://github.com/bressanmarcos/tucli/commit/9f40cd71759ae0a1b67c606cb534f94c5a2cfb4e))
+
+- **deps**: Bump actions/upload-artifact from 4 to 7
+  ([`fbadae2`](https://github.com/bressanmarcos/tucli/commit/fbadae29fafaa0087811aff1d3b99807fab6732b))
+
+- **deps**: Bump astral-sh/setup-uv from 5 to 7
+  ([`0ed01ea`](https://github.com/bressanmarcos/tucli/commit/0ed01ea2044b50d69df48682ea0a3b25c9bf8c6f))
+
+### Continuous Integration
+
+- Add Dependabot updates for uv and GitHub Actions
+  ([`4068c91`](https://github.com/bressanmarcos/tucli/commit/4068c919cd68372a80e9a5ffa8cdc496bb2945d9))
+
+- Group Dependabot updates
+  ([`0939b62`](https://github.com/bressanmarcos/tucli/commit/0939b62e2df43fb8f22bb6ea28c3019fc56e6e89))
+
+- **release**: Push with the release app token
+  ([`80d673d`](https://github.com/bressanmarcos/tucli/commit/80d673df36ac38b757579e286a2aa28a34184b8e))
+
+### Documentation
+
+- Add funding links
+  ([`2e73465`](https://github.com/bressanmarcos/tucli/commit/2e734651e2ed0491cfc5393d534365019826174b))
+
+- **devices**: Spell out Tuya category codes
+  ([`41b4ff0`](https://github.com/bressanmarcos/tucli/commit/41b4ff0e1726b0d2a2ee37c0edaac7c4402f3433))
+
+### Features
+
+- **lamp**: Add color and white commands
+  ([`07b384b`](https://github.com/bressanmarcos/tucli/commit/07b384b5d33f0729506e66b0a4d727bf891e3b48))
+
+### Refactoring
+
+- **devices**: Colocate schema and command groups with profiles
+  ([`b222387`](https://github.com/bressanmarcos/tucli/commit/b222387720043e602e1c3677da730189c8ce0561))
+
+
 ## v0.2.3 (2026-12-13)
 
 ### Bug Fixes

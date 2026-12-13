@@ -1041,7 +1041,7 @@ wheels = [
 
 [[package]]
 name = "tucli"
-version = "0.2.3"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
