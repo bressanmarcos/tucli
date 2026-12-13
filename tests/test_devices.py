@@ -187,8 +187,8 @@ def test_local_transport_with_fake_device():
         def status(self):
             return {"dps": {"1": True, "8": 90}}
 
-        def set_value(self, dp_id, value):
-            return {"dps": {str(dp_id): value}}
+        def set_multiple_values(self, data, nowait=False):
+            return {"dps": {str(k): v for k, v in data.items()}}
 
     schema = parse_schema(detail())
     transport = LocalTransport(
@@ -290,7 +290,7 @@ class FakeTransport:
     def get_dps(self):
         return dict(self.dps)
 
-    def set_dps(self, dps):
+    def set_dps(self, dps, *, nowait=False):
         self.writes.append(dps)
         return {"ok": True}
 

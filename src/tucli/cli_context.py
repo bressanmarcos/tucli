@@ -36,6 +36,7 @@ class CLIContext:
         as_json: Whether to emit machine-readable JSON output.
         host: LAN address override for the local transport.
         port: LAN port override for the local transport.
+        local_version: Protocol version override for the local transport.
         home_id: Home filter, when given.
     """
 
@@ -44,6 +45,7 @@ class CLIContext:
     as_json: bool = False
     host: str | None = None
     port: int = 6668
+    local_version: float | None = None
     home_id: str | None = None
 
     @property
@@ -145,7 +147,7 @@ class CLIContext:
             schema.name = device.name
         if self.local:
             transport: Transport = LocalTransport.from_schema(
-                schema, host=self.host, port=self.port
+                schema, host=self.host, port=self.port, version=self.local_version
             )
         else:
             transport = CloudTransport(client, device.device_id)

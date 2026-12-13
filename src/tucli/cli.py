@@ -52,6 +52,12 @@ from tucli.models import Device, parse_homes
     help="LAN port override for --local.",
 )
 @click.option(
+    "--local-version",
+    default=None,
+    type=float,
+    help="Local protocol version override for --local (for example 3.4).",
+)
+@click.option(
     "--home", "home_id", default=None, help="Restrict device lookup to one home id."
 )
 @click.option(
@@ -64,6 +70,7 @@ def cli(
     local: bool,
     host: str | None,
     port: int,
+    local_version: float | None,
     home_id: str | None,
     as_json: bool,
 ) -> None:
@@ -74,6 +81,7 @@ def cli(
         as_json=as_json,
         host=host,
         port=port,
+        local_version=local_version,
         home_id=home_id,
     )
 

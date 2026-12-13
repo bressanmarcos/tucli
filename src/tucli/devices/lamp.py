@@ -221,7 +221,9 @@ class LampProfile(DeviceProfile):
             Transport result.
         """
         frame = f"{1 if gradient else 0}{hue:04x}{saturation:04x}{value:04x}00000000"
-        return self.publish(schema, transport, {"mode": "music", "music": frame})
+        return self.publish(
+            schema, transport, {"mode": "music", "music": frame}, nowait=True
+        )
 
     def set_mode(
         self,
