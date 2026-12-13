@@ -142,6 +142,8 @@ def test_lamp_and_feeder():
     assert transport.writes[-1] == {"21": "colour", "24": "00f003e803e8"}
     lamp.set_white(schema, transport)
     assert transport.writes[-1] == {"21": "white"}
+    lamp.set_music_frame(schema, transport, 120, 1000, 500)
+    assert transport.writes[-1] == {"21": "music", "27": "1007803e801f400000000"}
     with pytest.raises(TucliError):
         lamp.set_color(schema, transport, "chartreuse-ish")
     colour_transport = FakeTransport({"20": True, "21": "colour", "24": "007803e803e8"})
@@ -260,6 +262,7 @@ def detail(category="sd", dps=None):
                 "property": {"range": ["white", "colour", "scene", "music"]},
             },
             {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
+            {"id": 27, "code": "music_data", "mode": "wr", "type": "string"},
             {
                 "id": 22,
                 "code": "bright_value_v2",

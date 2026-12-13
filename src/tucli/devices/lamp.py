@@ -30,6 +30,7 @@ class LampProfile(DeviceProfile):
         "brightness": ("bright_value_v2", "bright_value"),
         "temperature": ("temp_value_v2", "temp_value"),
         "colour": ("colour_data_v2", "colour_data"),
+        "music": ("music_data",),
     }
 
     def status(
@@ -191,6 +192,54 @@ class LampProfile(DeviceProfile):
             transport,
             {"mode": "colour", "colour": _encode_colour(_parse_color(color))},
         )
+
+    def set_music_frame(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        hue: int,
+        saturation: int,
+        value: int,
+        *,
+        gradient: bool = True,
+    ) -> Any:
+        """Publish one music-mode frame.
+
+        The panel sends these continuously while it listens; the
+        lamp only applies each frame. Publishing switches the lamp
+        to music mode along with the frame.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            hue: Hue from 0 to 360.
+            saturation: Saturation from 0 to 1000.
+            value: Value from 0 to 1000.
+            gradient: Fade to the frame instead of jumping.
+
+        Returns:
+            Transport result.
+        """
+        frame = f"{1 if gradient else 0}{hue:04x}{saturation:04x}{value:04x}00000000"
+        return self.publish(schema, transport, {"mode": "music", "music": frame})
+
+    def set_mode(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        mode: str,
+    ) -> Any:
+        """Switch the work mode, keeping the stored data of that mode.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            mode: ``white``, ``colour``, ``scene`` or ``music``.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"mode": mode})
 
     def set_white(
         self,

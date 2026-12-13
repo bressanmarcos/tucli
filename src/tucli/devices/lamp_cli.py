@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import click
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from tucli.cli_context import CLIContext
+    from tucli.devices.lamp import LampProfile
+    from tucli.devices.schema import DeviceSchema
+    from tucli.transport import Transport
 
 
 @click.group()
@@ -87,3 +92,105 @@ def lamp_color(ctx: CLIContext, color: str, query: str | None) -> None:
 def lamp_white(ctx: CLIContext, query: str | None) -> None:
     """Switch back to white mode."""
     ctx.device_action(query, "lamp", lambda p, s, t: p.set_white(s, t), "White.")
+
+
+@lamp.command("music")
+@click.option(
+    "--source",
+    type=click.Choice(["mic", "file", "monitor"]),
+    default="mic",
+    show_default=True,
+    help="Audio source: microphone, file, or what the computer is playing.",
+)
+@click.option("--file", "file_path", type=click.Path(exists=True), help="Audio file.")
+@click.option("--device", help="Microphone device name.")
+@click.option(
+    "--sensitivity",
+    type=float,
+    default=1.0,
+    show_default=True,
+    help="Bass sensitivity multiplier.",
+)
+@click.option(
+    "--fps",
+    type=click.FloatRange(0.5, 30),
+    default=4.0,
+    show_default=True,
+    help="Frames per second sent to the lamp.",
+)
+@click.argument("query", required=False)
+@click.pass_obj
+def lamp_music(
+    ctx: CLIContext,
+    source: str,
+    file_path: str | None,
+    device: str | None,
+    sensitivity: float,
+    fps: float,
+    query: str | None,
+) -> None:
+    """Sync the lamp to audio until Ctrl+C (needs the music extra).
+
+    The app panel sends a frame every 300 ms. Over the cloud each
+    publish takes longer than that, so use --local for real sync.
+    """
+    from pathlib import Path
+
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: _run_music(
+            p,
+            s,
+            t,
+            source=source,
+            path=Path(file_path) if file_path else None,
+            device=device,
+            sensitivity=sensitivity,
+            fps=fps,
+        ),
+        "Music stopped.",
+    )
+
+
+def _run_music(
+    profile: LampProfile,
+    schema: DeviceSchema,
+    transport: Transport,
+    *,
+    source: str,
+    path: Path | None,
+    device: str | None,
+    sensitivity: float,
+    fps: float,
+) -> dict[str, Any]:
+    """Stream music frames to the lamp, restoring its mode at the end."""
+    import math
+    import time
+
+    from tucli.music import MusicFrames, audio_blocks
+
+    previous = profile.status(schema, transport)["values"].get("mode")
+    frames = MusicFrames(sensitivity=sensitivity)
+    blocksize = max(512, min(8192, 2 ** round(math.log2(44100 / fps))))
+    sent = 0
+    deadline = time.monotonic()
+    click.echo("Syncing to audio. Ctrl+C stops.", err=True)
+    try:
+        for block in audio_blocks(
+            source,
+            path=path,
+            device=device,
+            blocksize=blocksize,
+        ):
+            hue, saturation, value = frames.frame(block)
+            profile.set_music_frame(schema, transport, hue, saturation, value)
+            sent += 1
+            deadline += 1 / fps
+            time.sleep(max(0.0, deadline - time.monotonic()))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if previous in ("white", "colour", "scene"):
+            profile.set_mode(schema, transport, previous)
+    return {"frames": sent}
