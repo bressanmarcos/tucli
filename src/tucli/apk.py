@@ -404,19 +404,33 @@ def _signing_block_cert(apk: zipfile.ZipFile) -> bytes:
 
 
 def _v2_signer_cert(block: bytes) -> bytes:
-    """Return the first certificate of the first v2 signer."""
+    """Return the first certificate of the first v2 signer.
+
+    The signer is length-prefixed twice over (signer, then signed
+    data) before the digests sequence, and some signers carry one
+    more length word, so both digest offsets are tried and the
+    certificate is accepted only when it parses as DER.
+    """
+    for digests_at in (12, 8):
+        cert = _cert_after_digests(block, digests_at)
+        if cert:
+            return cert
+    return b""
+
+
+def _cert_after_digests(block: bytes, digests_at: int) -> bytes:
+    """Return the first certificate after the digests at an offset."""
     try:
-        pos = 4
-        pos += 4
-        digests_length = struct.unpack_from("<I", block, pos)[0]
-        pos += 4 + digests_length
-        pos += 4
-        cert_length = struct.unpack_from("<I", block, pos)[0]
-        pos += 4
-        cert = block[pos : pos + cert_length]
+        digests_length = struct.unpack_from("<I", block, digests_at)[0]
+        pos = digests_at + 4 + digests_length
+        certs_length = struct.unpack_from("<I", block, pos)[0]
+        cert_length = struct.unpack_from("<I", block, pos + 4)[0]
+        cert = block[pos + 8 : pos + 8 + cert_length]
     except struct.error:
         return b""
-    return cert if len(cert) == cert_length else b""
+    if len(cert) != cert_length or certs_length < 4 + cert_length:
+        return b""
+    return cert if cert[:2] == b"\x30\x82" else b""
 
 
 def _pkcs7_first_cert(blob: bytes) -> bytes:
