@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.3 (2026-12-13)
+
+### Bug Fixes
+
+- **devices**: Recognize profiles by schema signature
+  ([`1f258c5`](https://github.com/bressanmarcos/tucli/commit/1f258c55609b21d4c462d78b1120f1a64b3495cf))
+
+
 ## v0.2.2 (2026-12-13)
 
 ### Bug Fixes
