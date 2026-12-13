@@ -40,9 +40,10 @@ class LampProfile(DeviceProfile):
 ```
 
 Register the profile in `PROFILES` in `src/tucli/devices/__init__.py`,
-and add its commands in `src/tucli/cli.py` following the existing
-device groups. Keep the DPS mapping and any proprietary codecs in the
-profile, and execution in the transport (mobile API, or local LAN via
+put its commands in `src/tucli/devices/<name>_cli.py` following the
+existing device groups, and register the group in `src/tucli/cli.py`.
+Keep the DPS mapping and any proprietary codecs in the profile, and
+execution in the transport (mobile API, or local LAN via
 the `[local]` extra). Destructive operations, such as resetting a
 vacuum map, ask for confirmation in the CLI.
 

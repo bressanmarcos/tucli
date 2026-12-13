@@ -23,7 +23,7 @@ from tucli.errors import TucliError
 
 if TYPE_CHECKING:
     from tucli.client import TuyaClient
-    from tucli.schema import DeviceSchema
+    from tucli.devices.schema import DeviceSchema
     from tucli.transport import Transport
 
 SUCTION_LEVELS = ("closed", "gentle", "normal", "strong")
