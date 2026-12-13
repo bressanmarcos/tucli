@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.2 (2026-12-13)
+
+### Bug Fixes
+
+- **setup**: Parse the real signing block layout for the cert
+  ([`8a87e78`](https://github.com/bressanmarcos/tucli/commit/8a87e78e6fd372d726c91edaa5b979fd6ff2a45d))
+
+
 ## v0.2.1 (2026-12-13)
 
 ### Bug Fixes
