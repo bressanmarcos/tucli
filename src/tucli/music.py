@@ -34,8 +34,9 @@ def audio_blocks(
     """Yield mono float32 audio blocks from a source.
 
     Args:
-        source: ``mic``, ``file`` or ``monitor`` (what the computer
-            is playing, through PipeWire/PulseAudio).
+        source: ``mic``, ``file``, ``monitor`` (what the computer
+            is playing, through PipeWire/PulseAudio) or ``stdin``
+            (raw float32 PCM piped in, for example from ffmpeg).
         path: Audio file, for the ``file`` source.
         device: Input device name, for the ``mic`` source.
         samplerate: Samples per second.
@@ -56,6 +57,8 @@ def audio_blocks(
         yield from _file_blocks(path, blocksize)
     elif source == "monitor":
         yield from _monitor_blocks(samplerate, blocksize)
+    elif source == "stdin":
+        yield from _stdin_blocks(blocksize)
     else:
         raise TucliError(f"unknown audio source: {source}")
 
@@ -189,3 +192,13 @@ def _band_mean(spectrum: Any, freqs: Any, low: float, high: float) -> float:
     """Mean spectrum magnitude between two frequencies."""
     band = spectrum[(freqs >= low) & (freqs < high)]
     return float(band.mean()) if band.size else 0.0
+
+
+def _stdin_blocks(blocksize: int) -> Iterator[Any]:
+    """Yield blocks from raw float32 PCM on standard input."""
+    import sys
+
+    np = _numpy()
+    stream = sys.stdin.buffer
+    while raw := stream.read(blocksize * 4):
+        yield np.frombuffer(raw, dtype=np.float32)

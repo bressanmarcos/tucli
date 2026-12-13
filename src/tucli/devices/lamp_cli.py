@@ -97,10 +97,10 @@ def lamp_white(ctx: CLIContext, query: str | None) -> None:
 @lamp.command("music")
 @click.option(
     "--source",
-    type=click.Choice(["mic", "file", "monitor"]),
+    type=click.Choice(["mic", "file", "monitor", "stdin"]),
     default="mic",
     show_default=True,
-    help="Audio source: microphone, file, or what the computer is playing.",
+    help="Audio source: microphone, file, system monitor, or PCM on stdin.",
 )
 @click.option("--file", "file_path", type=click.Path(exists=True), help="Audio file.")
 @click.option("--device", help="Microphone device name.")
