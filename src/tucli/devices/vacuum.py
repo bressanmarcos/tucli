@@ -38,6 +38,11 @@ class VacuumProfile(DeviceProfile):
 
     name = "vacuum"
     categories = ("sd",)
+    signature = (
+        ("switch_go", "power_go"),
+        ("command_trans",),
+        ("switch_charge",),
+    )
     aliases: ClassVar[dict[str, tuple[str, ...]]] = {
         "go": ("switch_go", "power_go"),
         "pause": ("pause",),

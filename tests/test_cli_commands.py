@@ -13,6 +13,8 @@ def test_devices_and_homes(runner):
     result = runner.invoke(cli, ["devices"])
     assert result.exit_code == 0, result.output
     assert "Vacuum" in result.output
+    assert "[sd]" in result.output
+    assert "[dj]" in result.output
     result = runner.invoke(cli, ["--json", "homes"])
     assert json.loads(result.output)[0]["name"] == "Home"
 
@@ -96,30 +98,23 @@ class FakeClient:
             {
                 "devId": "YOUR_DEV_ID",
                 "name": "Vacuum",
-                "category": "sd",
+                "productId": "YOUR_PRODUCT_ID",
                 "cloudOnline": True,
             },
             {
                 "devId": "YOUR_LAMP_ID",
                 "name": "Lamp",
-                "category": "dj",
+                "productId": "YOUR_PRODUCT_ID",
                 "cloudOnline": True,
             },
         ]
 
     def device_get(self, dev_id):
-        category = "sd" if dev_id == "YOUR_DEV_ID" else "dj"
-        return {
-            "devId": dev_id,
-            "name": "Vacuum" if category == "sd" else "Lamp",
-            "category": category,
-            "isOnline": True,
-            "localKey": "YOUR_LOCAL_KEY",
-            "ip": "192.168.XX.YY",
-            "pv": "3.5",
-            "dps": {"1": False, "5": "charge_done", "8": 100, "20": True},
-            "schema": [
+        vacuum = dev_id == "YOUR_DEV_ID"
+        schema = (
+            [
                 {"id": 1, "code": "switch_go", "mode": "rw", "type": "bool"},
+                {"id": 3, "code": "switch_charge", "mode": "rw", "type": "bool"},
                 {
                     "id": 4,
                     "code": "mode",
@@ -142,8 +137,29 @@ class FakeClient:
                     "property": {"min": 0, "max": 100},
                 },
                 {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
+            ]
+            if vacuum
+            else [
                 {"id": 20, "code": "switch_led", "mode": "rw", "type": "bool"},
-            ],
+                {
+                    "id": 22,
+                    "code": "bright_value",
+                    "mode": "rw",
+                    "type": "value",
+                    "property": {"min": 10, "max": 1000},
+                },
+            ]
+        )
+        return {
+            "devId": dev_id,
+            "name": "Vacuum" if vacuum else "Lamp",
+            "productId": "YOUR_PRODUCT_ID",
+            "isOnline": True,
+            "localKey": "YOUR_LOCAL_KEY",
+            "ip": "192.168.XX.YY",
+            "pv": "3.5",
+            "dps": {"1": False, "5": "charge_done", "8": 100, "20": True},
+            "schema": schema,
         }
 
     def dp_get(self, dev_id, gw_id=""):

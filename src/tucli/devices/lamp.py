@@ -17,6 +17,10 @@ class LampProfile(DeviceProfile):
 
     name = "lamp"
     categories = ("dj", "dd", "dc", "fwd", "xdd", "gyd")
+    signature = (
+        ("switch_led",),
+        ("bright_value", "bright_value_v2"),
+    )
     aliases: ClassVar[dict[str, tuple[str, ...]]] = {
         "switch": ("switch_led", "switch", "switch_1"),
         "mode": ("work_mode",),

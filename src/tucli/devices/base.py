@@ -19,12 +19,17 @@ class DeviceProfile:
         categories: Category codes this profile handles.
         product_ids: Product ids this profile handles.
         aliases: Friendly name to data point code, with fallbacks.
+        signature: Groups of data point codes identifying the family;
+            a device matches when every group has a code in its schema.
+            The mobile API reports no category, so this is how real
+            devices are recognized.
     """
 
     name: ClassVar[str] = "generic"
     categories: ClassVar[tuple[str, ...]] = ()
     product_ids: ClassVar[tuple[str, ...]] = ()
     aliases: ClassVar[dict[str, tuple[str, ...]]] = {}
+    signature: ClassVar[tuple[tuple[str, ...], ...]] = ()
 
     def publish(
         self,
@@ -92,6 +97,20 @@ class DeviceProfile:
         raise TucliError(
             f"{schema.name or schema.device_id} has no data point for "
             f"{friendly!r} (tried: {', '.join(candidates)})"
+        )
+
+    def matches_codes(self, codes: Any) -> bool:
+        """Whether a schema code set matches this profile signature.
+
+        Args:
+            codes: Data point codes present on the device.
+
+        Returns:
+            True when every signature group is represented.
+        """
+        present = set(codes or ())
+        return bool(self.signature) and all(
+            any(code in present for code in group) for group in self.signature
         )
 
 

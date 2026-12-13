@@ -17,6 +17,10 @@ class FeederProfile(DeviceProfile):
 
     name = "feeder"
     categories = ("cwwsq", "cwysj")
+    signature = (
+        ("manual_feed",),
+        ("feed_state",),
+    )
     aliases: ClassVar[dict[str, tuple[str, ...]]] = {
         "manual_feed": ("manual_feed",),
         "feed_state": ("feed_state",),

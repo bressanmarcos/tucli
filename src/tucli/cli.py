@@ -19,7 +19,7 @@ from tucli import __version__
 from tucli.apk import extract_apk
 from tucli.client import TuyaClient
 from tucli.config import Profile, Session, State, env_path, load_profile, write_env_file
-from tucli.devices import VacuumProfile, profile_for
+from tucli.devices import VacuumProfile, inferred_category, profile_for
 from tucli.devices.vacuum import CISTERN_LEVELS, SUCTION_LEVELS
 from tucli.errors import AmbiguousDeviceError, TucliError
 from tucli.models import Device, parse_devices, parse_homes, resolve_device
@@ -182,7 +182,10 @@ def devices(ctx: Context) -> None:
     """List devices in the account."""
     try:
         with _client(ctx) as client:
-            result = [d.summary() for d in _all_devices(ctx, client)]
+            result = [
+                _summary_with_category(client, device)
+                for device in _all_devices(ctx, client)
+            ]
     except TucliError as exc:
         raise click.ClickException(str(exc)) from exc
     lines = [
@@ -590,6 +593,17 @@ def _client(ctx: Context, *, require_session: bool = True) -> TuyaClient:
     return client
 
 
+def _summary_with_category(client: TuyaClient, device: Device) -> dict[str, Any]:
+    summary = device.summary()
+    if summary["category"] is None:
+        try:
+            schema = parse_schema(client.device_get(device.device_id))
+        except TucliError:
+            return summary
+        summary["category"] = schema.category or inferred_category(schema.by_code)
+    return summary
+
+
 def _all_devices(ctx: Context, client: TuyaClient) -> list[Device]:
     homes = parse_homes(client.homes())
     if ctx.home_id:
@@ -656,7 +670,7 @@ def _device_action(
         with _client(ctx) as client:
             device = _resolve(ctx, client, query)
             schema, transport = _schema_and_transport(ctx, client, device)
-            profile = profile_for(schema.category, schema.product_id)
+            profile = profile_for(schema.category, schema.product_id, schema.by_code)
             if profile.name != profile_name:
                 raise TucliError(
                     f"{device.name} is a {profile.name} device, not {profile_name}"

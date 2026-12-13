@@ -2,7 +2,12 @@
 
 import pytest
 
-from tucli.devices import FeederProfile, LampProfile, profile_for
+from tucli.devices import (
+    FeederProfile,
+    LampProfile,
+    inferred_category,
+    profile_for,
+)
 from tucli.devices.vacuum import (
     VacuumProfile,
     decode_map_rooms,
@@ -64,6 +69,43 @@ def test_profile_selection():
     assert profile_for("dj", None).name == "lamp"
     assert profile_for("cwwsq", None).name == "feeder"
     assert profile_for("unknown", None).name == "generic"
+
+
+def test_profile_selection_by_signature():
+    # The mobile API reports no category in list or detail payloads,
+    # so real devices are recognized by their schema codes.
+    vacuum = {"switch_go", "command_trans", "switch_charge", "status"}
+    lamp = {"switch_led", "bright_value", "work_mode"}
+    feeder = {"manual_feed", "feed_state", "meal_plan"}
+    assert profile_for(None, "YOUR_PRODUCT_ID", vacuum).name == "vacuum"
+    assert profile_for(None, "YOUR_PRODUCT_ID", lamp).name == "lamp"
+    assert profile_for(None, "YOUR_PRODUCT_ID", feeder).name == "feeder"
+    assert profile_for(None, None, {"switch_1"}).name == "generic"
+    assert inferred_category(vacuum) == "sd"
+    assert inferred_category(lamp) == "dj"
+    assert inferred_category(feeder) == "cwwsq"
+    assert inferred_category({"switch_1"}) is None
+
+
+def test_parse_real_payload_without_category():
+    devices = parse_devices(
+        [
+            {
+                "devId": "YOUR_DEV_ID",
+                "name": "Vacuum",
+                "productId": "YOUR_PRODUCT_ID",
+                "cloudOnline": True,
+            }
+        ]
+    )
+    assert devices[0].category is None
+    assert devices[0].product_id == "YOUR_PRODUCT_ID"
+    detail_payload = detail()
+    del detail_payload["category"]
+    schema = parse_schema(detail_payload)
+    assert schema.category is None
+    profile = profile_for(schema.category, schema.product_id, schema.by_code)
+    assert profile.name == "vacuum"
 
 
 def test_vacuum_codecs():
