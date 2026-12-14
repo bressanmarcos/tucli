@@ -49,6 +49,8 @@ tucli lamp scene red blue purple
 tucli lamp timer 30
 tucli lamp do-not-disturb on
 tucli lamp power-memory restore
+tucli vacuum auto-boost on
+tucli vacuum collect-dust
 tucli vacuum rooms
 tucli vacuum clean --rooms "Living room,Kitchen"
 tucli feeder feed --portions 2
