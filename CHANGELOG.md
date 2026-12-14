@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.10.0 (2026-12-14)
+
+### Features
+
+- **feeder**: Decode and set the meal plan
+  ([`97a7593`](https://github.com/bressanmarcos/tucli/commit/97a75934b7bf8b78aac2b24b0b2066b0687acdeb))
+
+
 ## v0.9.0 (2026-12-14)
 
 ### Features
