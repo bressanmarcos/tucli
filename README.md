@@ -45,6 +45,8 @@ tucli lamp color "#ff8800"
 tucli lamp white
 tucli --local lamp music         # sync to the microphone until Ctrl+C
 tucli --local lamp music --source monitor  # sync to what the computer is playing
+tucli lamp scene red blue purple
+tucli lamp timer 30
 tucli vacuum rooms
 tucli vacuum clean --rooms "Living room,Kitchen"
 tucli feeder feed --portions 2

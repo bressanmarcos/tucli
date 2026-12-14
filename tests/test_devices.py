@@ -156,6 +156,21 @@ def test_lamp_and_feeder():
     assert status["values"]["brightness"] == 1000
     lamp.set_brightness(schema, colour_transport, 30)
     assert colour_transport.writes[-1] == {"21": "colour", "24": "007803e8012c"}
+    lamp.set_scene(schema, transport, ["red", "blue"])
+    assert transport.writes[-1] == {
+        "21": "scene",
+        "25": "001e1e02000003e803e8000000001e1e0200f003e803e800000000",
+    }
+    with pytest.raises(TucliError):
+        lamp.set_scene(schema, transport, ["red"], transition="spin")
+    lamp.set_timer(schema, transport, 30)
+    assert transport.writes[-1] == {"26": 1800}
+    scene_transport = FakeTransport(
+        {"21": "scene", "25": "001e1e02000003e803e800000000", "26": 600}
+    )
+    status = lamp.status(schema, scene_transport)
+    assert status["values"]["scene"]["units"][0]["hue"] == 0
+    assert status["values"]["countdown"] == 600
     feeder_schema = parse_schema(detail(category="cwwsq"))
     feeder = FeederProfile()
     feeder.feed(feeder_schema, transport, 2)
@@ -263,6 +278,8 @@ def detail(category="sd", dps=None):
             },
             {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
             {"id": 27, "code": "music_data", "mode": "wr", "type": "string"},
+            {"id": 25, "code": "scene_data", "mode": "rw", "type": "string"},
+            {"id": 26, "code": "countdown", "mode": "rw", "type": "value"},
             {
                 "id": 22,
                 "code": "bright_value_v2",

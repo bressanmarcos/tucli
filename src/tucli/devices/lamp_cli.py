@@ -194,3 +194,47 @@ def _run_music(
         if previous in ("white", "colour", "scene"):
             profile.set_mode(schema, transport, previous)
     return {"frames": sent}
+
+
+@lamp.command("scene")
+@click.argument("colors", nargs=-1, required=True)
+@click.option(
+    "--transition",
+    type=click.Choice(["static", "jump", "gradient"]),
+    default="gradient",
+    show_default=True,
+    help="How the scene moves between colors.",
+)
+@click.option("--interval", type=int, default=30, show_default=True)
+@click.option("--duration", type=int, default=30, show_default=True)
+@click.option("--query", default=None, help="Device name or id.")
+@click.pass_obj
+def lamp_scene(
+    ctx: CLIContext,
+    colors: tuple[str, ...],
+    transition: str,
+    interval: int,
+    duration: int,
+    query: str | None,
+) -> None:
+    """Cycle through colors, like the app effects: lamp scene red blue."""
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: p.set_scene(s, t, list(colors), transition, interval, duration),
+        f"Scene: {' '.join(colors)}.",
+    )
+
+
+@lamp.command("timer")
+@click.argument("minutes", type=int)
+@click.argument("query", required=False)
+@click.pass_obj
+def lamp_timer(ctx: CLIContext, minutes: int, query: str | None) -> None:
+    """Turn off after MINUTES (0 cancels)."""
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: p.set_timer(s, t, minutes),
+        f"Timer: {minutes} minutes." if minutes else "Timer cancelled.",
+    )
