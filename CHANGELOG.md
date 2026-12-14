@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.5.0 (2026-12-14)
+
+### Features
+
+- **lamp**: Add scene and timer commands
+  ([`e0c8cb4`](https://github.com/bressanmarcos/tucli/commit/e0c8cb46476f06a0140565c370f979e920f1ce6a))
+
+
 ## v0.4.0 (2026-12-13)
 
 ### Bug Fixes
