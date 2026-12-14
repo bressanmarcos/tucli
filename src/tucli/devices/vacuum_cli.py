@@ -6,7 +6,12 @@ from typing import TYPE_CHECKING
 
 import click
 
-from tucli.devices.vacuum import CISTERN_LEVELS, SUCTION_LEVELS, VacuumProfile
+from tucli.devices.vacuum import (
+    CISTERN_LEVELS,
+    CONSUMABLES,
+    SUCTION_LEVELS,
+    VacuumProfile,
+)
 from tucli.errors import TucliError
 
 if TYPE_CHECKING:
@@ -177,6 +182,23 @@ def vacuum_dust_interval(ctx: CLIContext, count: int, query: str | None) -> None
         "vacuum",
         lambda p, s, t: p.set_dust_collection_num(s, t, count),
         f"Dust interval: {count}.",
+    )
+
+
+@vacuum.command("reset-consumable")
+@click.argument("name", type=click.Choice(CONSUMABLES))
+@click.argument("query", required=False)
+@click.confirmation_option(
+    prompt="Reset this life counter? The recorded wear will be lost."
+)
+@click.pass_obj
+def vacuum_reset_consumable(ctx: CLIContext, name: str, query: str | None) -> None:
+    """Reset a consumable life counter after replacing the part."""
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.reset_consumable(s, t, name),
+        f"Consumable reset: {name}.",
     )
 
 

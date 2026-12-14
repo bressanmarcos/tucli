@@ -32,6 +32,8 @@ CISTERN_LEVELS = ("closed", "low", "middle", "high")
 
 DIRECTIONS = ("forward", "turn_left", "turn_right", "stop")
 
+CONSUMABLES = ("edge_brush", "roll_brush", "filter", "rag")
+
 SETTINGS = (
     "auto_boost",
     "y_mop",
@@ -73,6 +75,18 @@ class VacuumProfile(DeviceProfile):
         "customize": ("customize_mode_switch",),
         "dust_collection": ("dust_collection_switch",),
         "light_off": ("turn_off_robot_light",),
+        "edge_brush": ("edge_brush_life",),
+        "edge_brush_reset": ("edge_brush_life_reset",),
+        "roll_brush": ("roll_brush_life",),
+        "roll_brush_reset": ("roll_brush_life_reset",),
+        "filter": ("filter_life",),
+        "filter_reset": ("filter_reset",),
+        "rag": ("rag_life",),
+        "rag_reset": ("rag_life_reset",),
+        "clean_area_total": ("clean_area_total",),
+        "clean_count_total": ("clean_count_total",),
+        "clean_time_total": ("clean_time_total",),
+        "fault": ("fault",),
     }
 
     def status(
@@ -105,6 +119,14 @@ class VacuumProfile(DeviceProfile):
             "do_not_disturb",
             "dust_collection",
             "dust_collection_num",
+            "edge_brush",
+            "roll_brush",
+            "filter",
+            "rag",
+            "clean_area_total",
+            "clean_count_total",
+            "clean_time_total",
+            "fault",
         ):
             try:
                 code = self.code_for(schema, friendly)
@@ -204,6 +226,29 @@ class VacuumProfile(DeviceProfile):
         if not 0 <= count <= 4:
             raise TucliError("dust collection count must be between 0 and 4")
         return self.publish(schema, transport, {"dust_collection_num": count})
+
+    def reset_consumable(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        name: str,
+    ) -> Any:
+        """Reset a consumable life counter after replacing the part.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            name: One of :data:`CONSUMABLES`.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: For an unknown consumable.
+        """
+        if name not in CONSUMABLES:
+            raise TucliError(f"consumable must be one of: {', '.join(CONSUMABLES)}")
+        return self.publish(schema, transport, {f"{name}_reset": True})
 
     def start(
         self,
