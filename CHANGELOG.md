@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.9.0 (2026-12-14)
+
+### Features
+
+- **vacuum**: Add manual drive command
+  ([`2d6896e`](https://github.com/bressanmarcos/tucli/commit/2d6896e74ba83854f6b6a1cbab066c31f7428f33))
+
+
 ## v0.8.0 (2026-12-14)
 
 ### Features
