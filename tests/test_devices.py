@@ -197,6 +197,15 @@ def test_lamp_and_feeder():
     assert status["values"]["power_memory"]["mode"] == "restore"
     assert status["values"]["power_memory"]["brightness"] == 820
     assert status["values"]["do_not_disturb"] is True
+    rhythm = "AAEAfwQBBh4AAAAAFBkBCh4AAAAAZGQBFAkAAAAAJR4BFisAAAAABQA="
+    rhythm_transport = FakeTransport({"30": rhythm})
+    status = lamp.status(schema, rhythm_transport)
+    assert status["values"]["rhythm"]["enabled"] is True
+    assert status["values"]["rhythm"]["nodes"][0]["time"] == "06:30"
+    lamp.set_rhythm(schema, rhythm_transport, False)
+    assert rhythm_transport.writes[-1] == {
+        "30": "AAAAfwQBBh4AAAAAFBkBCh4AAAAAZGQBFAkAAAAAJR4BFisAAAAABQA="
+    }
     feeder_schema = parse_schema(detail(category="cwwsq"))
     feeder = FeederProfile()
     feeder.feed(feeder_schema, transport, 2)
@@ -325,6 +334,7 @@ def detail(category="sd", dps=None):
             },
             {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
             {"id": 27, "code": "music_data", "mode": "wr", "type": "string"},
+            {"id": 30, "code": "rhythm_mode", "mode": "rw", "type": "raw"},
             {"id": 25, "code": "scene_data", "mode": "rw", "type": "string"},
             {"id": 26, "code": "countdown", "mode": "rw", "type": "value"},
             {"id": 33, "code": "power_memory", "mode": "rw", "type": "raw"},

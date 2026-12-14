@@ -276,3 +276,17 @@ def lamp_power_memory(
         lambda p, s, t: p.set_power_memory(s, t, mode, color, brightness, temperature),
         f"Power memory: {mode}.",
     )
+
+
+@lamp.command("rhythm")
+@click.argument("state", type=click.Choice(["on", "off"]))
+@click.argument("query", required=False)
+@click.pass_obj
+def lamp_rhythm(ctx: CLIContext, state: str, query: str | None) -> None:
+    """Turn the circadian rhythm plan on or off."""
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: p.set_rhythm(s, t, state == "on"),
+        f"Rhythm: {state}.",
+    )
