@@ -134,6 +134,11 @@ def test_vacuum_clean_rooms_sequence():
     status = profile.status(schema, FakeTransport({"45": True, "145": False}))
     assert status["values"]["auto_boost"] is True
     assert status["values"]["light"] is True
+    status = profile.status(schema, FakeTransport({"17": 5042, "28": 0}))
+    assert status["values"]["edge_brush"] == 5042
+    assert status["values"]["fault"] == 0
+    profile.reset_consumable(schema, transport, "edge_brush")
+    assert transport.writes[-1] == {"18": True}
 
 
 def test_lamp_and_feeder():
@@ -287,6 +292,9 @@ def detail(category="sd", dps=None):
             },
             {"id": 11, "code": "seek", "mode": "rw", "type": "bool"},
             {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
+            {"id": 17, "code": "edge_brush_life", "mode": "rw", "type": "value"},
+            {"id": 18, "code": "edge_brush_life_reset", "mode": "rw", "type": "bool"},
+            {"id": 28, "code": "fault", "mode": "rw", "type": "value"},
             {"id": 25, "code": "do_not_disturb", "mode": "rw", "type": "bool"},
             {"id": 27, "code": "break_clean", "mode": "rw", "type": "bool"},
             {"id": 37, "code": "dust_collection_num", "mode": "rw", "type": "value"},
