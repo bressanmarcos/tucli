@@ -32,6 +32,14 @@ CISTERN_LEVELS = ("closed", "low", "middle", "high")
 
 DIRECTIONS = ("forward", "turn_left", "turn_right", "stop")
 
+SETTINGS = (
+    "auto_boost",
+    "y_mop",
+    "break_clean",
+    "customize",
+    "do_not_disturb",
+)
+
 
 class VacuumProfile(DeviceProfile):
     """Laser robot vacuums."""
@@ -60,6 +68,11 @@ class VacuumProfile(DeviceProfile):
         "break_clean": ("break_clean",),
         "dust_collection_num": ("dust_collection_num",),
         "dust_collection_switch": ("dust_collection_switch",),
+        "auto_boost": ("auto_boost",),
+        "y_mop": ("y_mop",),
+        "customize": ("customize_mode_switch",),
+        "dust_collection": ("dust_collection_switch",),
+        "light_off": ("turn_off_robot_light",),
     }
 
     def status(
@@ -85,18 +98,112 @@ class VacuumProfile(DeviceProfile):
             "suction",
             "cistern",
             "volume",
+            "auto_boost",
+            "y_mop",
+            "break_clean",
+            "customize",
+            "do_not_disturb",
+            "dust_collection",
+            "dust_collection_num",
         ):
             try:
                 code = self.code_for(schema, friendly)
             except TucliError:
                 continue
             values[friendly] = dps.get(schema.id_for(code))
+        try:
+            code = self.code_for(schema, "light_off")
+            values["light"] = not dps.get(schema.id_for(code))
+        except TucliError:
+            pass
         return {
             "device_id": schema.device_id,
             "name": schema.name,
             "online": schema.online,
             "values": values,
         }
+
+    def set_setting(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        name: str,
+        on: bool,
+    ) -> Any:
+        """Set a boolean vacuum setting.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            name: One of :data:`SETTINGS`.
+            on: Desired state.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: For an unknown setting.
+        """
+        if name not in SETTINGS:
+            raise TucliError(f"setting must be one of: {', '.join(SETTINGS)}")
+        return self.publish(schema, transport, {name: on})
+
+    def set_light(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        on: bool,
+    ) -> Any:
+        """Set the robot light.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            on: Desired state.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"light_off": not on})
+
+    def collect_dust(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+    ) -> Any:
+        """Make the dock collect dust now.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"dust_collection": True})
+
+    def set_dust_collection_num(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        count: int,
+    ) -> Any:
+        """Set how often the dock collects dust, in cleanings.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            count: Cleanings between collections, 0 to 4.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When out of range.
+        """
+        if not 0 <= count <= 4:
+            raise TucliError("dust collection count must be between 0 and 4")
+        return self.publish(schema, transport, {"dust_collection_num": count})
 
     def start(
         self,

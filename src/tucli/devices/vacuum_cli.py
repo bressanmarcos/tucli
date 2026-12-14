@@ -116,6 +116,70 @@ def vacuum_volume(ctx: CLIContext, percent: int, query: str | None) -> None:
     )
 
 
+def _setting_command(command: str, setting: str, help_text: str) -> None:
+    """Register an on/off setting command."""
+
+    @vacuum.command(command, help=help_text)
+    @click.argument("state", type=click.Choice(["on", "off"]))
+    @click.argument("query", required=False)
+    @click.pass_obj
+    def _command(ctx: CLIContext, state: str, query: str | None) -> None:
+        ctx.device_action(
+            query,
+            "vacuum",
+            lambda p, s, t: p.set_setting(s, t, setting, state == "on"),
+            f"{command}: {state}.",
+        )
+
+
+_setting_command("auto-boost", "auto_boost", "Boost suction on carpet.")
+_setting_command("y-mop", "y_mop", "Mop in a Y pattern.")
+_setting_command("break-clean", "break_clean", "Resume after charging.")
+_setting_command("customize", "customize", "Use per-room preferences.")
+_setting_command("do-not-disturb", "do_not_disturb", "Do not disturb mode.")
+
+
+@vacuum.command("light")
+@click.argument("state", type=click.Choice(["on", "off"]))
+@click.argument("query", required=False)
+@click.pass_obj
+def vacuum_light(ctx: CLIContext, state: str, query: str | None) -> None:
+    """Set the robot light."""
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.set_light(s, t, state == "on"),
+        f"Light: {state}.",
+    )
+
+
+@vacuum.command("collect-dust")
+@click.argument("query", required=False)
+@click.pass_obj
+def vacuum_collect_dust(ctx: CLIContext, query: str | None) -> None:
+    """Make the dock collect dust now."""
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.collect_dust(s, t),
+        "Collecting dust.",
+    )
+
+
+@vacuum.command("dust-interval")
+@click.argument("count", type=int)
+@click.argument("query", required=False)
+@click.pass_obj
+def vacuum_dust_interval(ctx: CLIContext, count: int, query: str | None) -> None:
+    """Collect dust every COUNT cleanings (0 to 4)."""
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.set_dust_collection_num(s, t, count),
+        f"Dust interval: {count}.",
+    )
+
+
 @vacuum.command("rooms")
 @click.argument("query", required=False)
 @click.pass_obj

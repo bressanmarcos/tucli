@@ -124,6 +124,16 @@ def test_vacuum_clean_rooms_sequence():
     assert steps[0] == {"15": "qgAEFAEBCyE="}
     assert steps[1] == {"4": "select_room"}
     assert steps[2] == {"1": True}
+    profile = VacuumProfile()
+    profile.set_setting(schema, transport, "auto_boost", False)
+    assert transport.writes[-1] == {"45": False}
+    profile.set_light(schema, transport, False)
+    assert transport.writes[-1] == {"145": True}
+    profile.set_dust_collection_num(schema, transport, 2)
+    assert transport.writes[-1] == {"37": 2}
+    status = profile.status(schema, FakeTransport({"45": True, "145": False}))
+    assert status["values"]["auto_boost"] is True
+    assert status["values"]["light"] is True
 
 
 def test_lamp_and_feeder():
@@ -277,6 +287,14 @@ def detail(category="sd", dps=None):
             },
             {"id": 11, "code": "seek", "mode": "rw", "type": "bool"},
             {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
+            {"id": 25, "code": "do_not_disturb", "mode": "rw", "type": "bool"},
+            {"id": 27, "code": "break_clean", "mode": "rw", "type": "bool"},
+            {"id": 37, "code": "dust_collection_num", "mode": "rw", "type": "value"},
+            {"id": 38, "code": "dust_collection_switch", "mode": "rw", "type": "bool"},
+            {"id": 39, "code": "customize_mode_switch", "mode": "rw", "type": "bool"},
+            {"id": 45, "code": "auto_boost", "mode": "rw", "type": "bool"},
+            {"id": 48, "code": "y_mop", "mode": "rw", "type": "bool"},
+            {"id": 145, "code": "turn_off_robot_light", "mode": "rw", "type": "bool"},
             {"id": 20, "code": "switch_led", "mode": "rw", "type": "bool"},
             {
                 "id": 21,
