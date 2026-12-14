@@ -139,6 +139,8 @@ def test_vacuum_clean_rooms_sequence():
     assert status["values"]["fault"] == 0
     profile.reset_consumable(schema, transport, "edge_brush")
     assert transport.writes[-1] == {"18": True}
+    profile.drive(schema, transport, "stop")
+    assert transport.writes[-1] == {"12": "stop"}
 
 
 def test_lamp_and_feeder():
@@ -292,6 +294,7 @@ def detail(category="sd", dps=None):
             },
             {"id": 11, "code": "seek", "mode": "rw", "type": "bool"},
             {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
+            {"id": 12, "code": "direction_control", "mode": "rw", "type": "enum"},
             {"id": 17, "code": "edge_brush_life", "mode": "rw", "type": "value"},
             {"id": 18, "code": "edge_brush_life_reset", "mode": "rw", "type": "bool"},
             {"id": 28, "code": "fault", "mode": "rw", "type": "value"},
