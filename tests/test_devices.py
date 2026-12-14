@@ -203,6 +203,15 @@ def test_lamp_and_feeder():
     assert transport.writes[-1] == {"3": 2}
     with pytest.raises(TucliError):
         feeder.feed(feeder_schema, transport, 99)
+    feeder.set_meal_plan(feeder_schema, transport, [(6, 0, 3), (22, 0, 3)])
+    assert transport.writes[-1] == {"1": "fwYAAwF/FgADAQ=="}
+    plan_transport = FakeTransport({"1": "fwYAAwF/FgADAQ=="})
+    status = feeder.status(feeder_schema, plan_transport)
+    assert status["values"]["meal_plan"][0] == {
+        "time": "06:00",
+        "portions": 3,
+        "enabled": True,
+    }
 
 
 def test_cloud_transport_normalizes():
@@ -327,6 +336,8 @@ def detail(category="sd", dps=None):
                 "type": "value",
                 "property": {"min": 10, "max": 1000},
             },
+            {"id": 1, "code": "meal_plan", "mode": "rw", "type": "raw"},
+            {"id": 9, "code": "factory_reset", "mode": "rw", "type": "bool"},
             {
                 "id": 3,
                 "code": "manual_feed",
