@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.8.0 (2026-12-14)
+
+### Features
+
+- **vacuum**: Report consumables and totals in status
+  ([`75ed796`](https://github.com/bressanmarcos/tucli/commit/75ed7966de625ed4cf10d2d99c5440aaa068b938))
+
+
 ## v0.7.0 (2026-12-14)
 
 ### Features
