@@ -9,6 +9,7 @@ import click
 from tucli.devices.vacuum import (
     CISTERN_LEVELS,
     CONSUMABLES,
+    DIRECTIONS,
     SUCTION_LEVELS,
     VacuumProfile,
 )
@@ -199,6 +200,20 @@ def vacuum_reset_consumable(ctx: CLIContext, name: str, query: str | None) -> No
         "vacuum",
         lambda p, s, t: p.reset_consumable(s, t, name),
         f"Consumable reset: {name}.",
+    )
+
+
+@vacuum.command("drive")
+@click.argument("direction", type=click.Choice(DIRECTIONS))
+@click.argument("query", required=False)
+@click.pass_obj
+def vacuum_drive(ctx: CLIContext, direction: str, query: str | None) -> None:
+    """Drive manually: vacuum drive forward, then vacuum drive stop."""
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.drive(s, t, direction),
+        f"Drive: {direction}.",
     )
 
 

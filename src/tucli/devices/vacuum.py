@@ -250,6 +250,29 @@ class VacuumProfile(DeviceProfile):
             raise TucliError(f"consumable must be one of: {', '.join(CONSUMABLES)}")
         return self.publish(schema, transport, {f"{name}_reset": True})
 
+    def drive(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        direction: str,
+    ) -> Any:
+        """Drive the robot manually, like the app remote control.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            direction: One of :data:`DIRECTIONS`.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: For an unknown direction.
+        """
+        if direction not in DIRECTIONS:
+            raise TucliError(f"direction must be one of: {', '.join(DIRECTIONS)}")
+        return self.publish(schema, transport, {"direction": direction})
+
     def start(
         self,
         schema: DeviceSchema,
