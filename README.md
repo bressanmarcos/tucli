@@ -47,6 +47,8 @@ tucli --local lamp music         # sync to the microphone until Ctrl+C
 tucli --local lamp music --source monitor  # sync to what the computer is playing
 tucli lamp scene red blue purple
 tucli lamp timer 30
+tucli lamp do-not-disturb on
+tucli lamp power-memory restore
 tucli vacuum rooms
 tucli vacuum clean --rooms "Living room,Kitchen"
 tucli feeder feed --portions 2

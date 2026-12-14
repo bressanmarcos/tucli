@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import colorsys
+import struct
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from tucli.devices.base import DeviceProfile
@@ -34,6 +36,7 @@ class LampProfile(DeviceProfile):
         "scene": ("scene_data_v2", "scene_data"),
         "countdown": ("countdown", "countdown_1"),
         "do_not_disturb": ("do_not_disturb",),
+        "power_memory": ("power_memory",),
     }
 
     def status(
@@ -61,6 +64,7 @@ class LampProfile(DeviceProfile):
             "scene",
             "countdown",
             "do_not_disturb",
+            "power_memory",
         ):
             try:
                 code = self.code_for(schema, friendly)
@@ -71,6 +75,8 @@ class LampProfile(DeviceProfile):
             values["colour"] = _decode_colour(values["colour"])
         if isinstance(values.get("scene"), str):
             values["scene"] = _decode_scene(values["scene"])
+        if isinstance(values.get("power_memory"), str):
+            values["power_memory"] = _decode_power_memory(values["power_memory"])
         colour: Any = values.get("colour")
         if values.get("mode") == "colour" and isinstance(colour, dict):
             # Like the app panel: in colour mode the brightness slider
@@ -340,6 +346,79 @@ class LampProfile(DeviceProfile):
             raise TucliError("timer must be between 0 and 1440 minutes")
         return self.publish(schema, transport, {"countdown": minutes * 60})
 
+    def set_do_not_disturb(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        on: bool,
+    ) -> Any:
+        """Set do-not-disturb, which keeps the lamp off after a power cut.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            on: Desired state.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(schema, transport, {"do_not_disturb": on})
+
+    def set_power_memory(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        mode: str,
+        color: str | None = None,
+        brightness: int | None = None,
+        temperature: int | None = None,
+    ) -> Any:
+        """Set what the lamp does when power comes back.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            mode: ``default`` for the factory state, ``restore`` for
+                the state before the cut, ``custom`` for a fixed state.
+            color: Color name or RGB hex for the custom state.
+            brightness: White brightness percent for the custom state.
+            temperature: White temperature percent for the custom state.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When the mode or a percent is invalid.
+        """
+        if mode not in _POWER_MEMORY_MODES:
+            names = ", ".join(_POWER_MEMORY_MODES)
+            raise TucliError(f"unknown power memory mode {mode!r}: use {names}")
+        for label, percent in (
+            ("brightness", brightness),
+            ("temperature", temperature),
+        ):
+            if percent is not None and not 0 <= percent <= 100:
+                raise TucliError(f"{label} must be between 0 and 100")
+        hue, saturation, value = _parse_color(color) if color else (0, 1000, 1000)
+        frame = struct.pack(
+            ">BBHHHHH",
+            0,
+            _POWER_MEMORY_MODES[mode],
+            hue,
+            saturation,
+            value,
+            (brightness if brightness is not None else 100) * 10,
+            (temperature if temperature is not None else 50) * 10,
+        )
+        return self.publish(
+            schema,
+            transport,
+            {"power_memory": base64.b64encode(frame).decode()},
+        )
+
+
+_POWER_MEMORY_MODES = {"default": 0, "restore": 1, "custom": 2}
+
 
 _NAMED_COLORS = {
     "red": (255, 0, 0),
@@ -425,3 +504,25 @@ def _decode_scene(data: str) -> dict[str, Any] | str:
     except ValueError:
         return data
     return {"id": scene_id, "units": units}
+
+
+def _decode_power_memory(data: str) -> dict[str, Any] | str:
+    """Decode the power-off memory raw frame."""
+    # Version byte, mode byte, then hue, saturation, value, white
+    # brightness and temperature as big-endian 16-bit values.
+    try:
+        frame = base64.b64decode(data, validate=True)
+        _, mode, hue, saturation, value, brightness, temperature = struct.unpack(
+            ">BBHHHHH", frame
+        )
+    except (ValueError, struct.error):
+        return data
+    names = {number: name for name, number in _POWER_MEMORY_MODES.items()}
+    return {
+        "mode": names.get(mode, mode),
+        "hue": hue,
+        "saturation": saturation,
+        "value": value,
+        "brightness": brightness,
+        "temperature": temperature,
+    }

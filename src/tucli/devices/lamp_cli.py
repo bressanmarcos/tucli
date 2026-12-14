@@ -238,3 +238,41 @@ def lamp_timer(ctx: CLIContext, minutes: int, query: str | None) -> None:
         lambda p, s, t: p.set_timer(s, t, minutes),
         f"Timer: {minutes} minutes." if minutes else "Timer cancelled.",
     )
+
+
+@lamp.command("do-not-disturb")
+@click.argument("state", type=click.Choice(["on", "off"]))
+@click.argument("query", required=False)
+@click.pass_obj
+def lamp_do_not_disturb(ctx: CLIContext, state: str, query: str | None) -> None:
+    """Keep the lamp off after a power cut: lamp do-not-disturb on."""
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: p.set_do_not_disturb(s, t, state == "on"),
+        f"Do not disturb: {state}.",
+    )
+
+
+@lamp.command("power-memory")
+@click.argument("mode", type=click.Choice(["default", "restore", "custom"]))
+@click.option("--color", default=None, help="Custom state color name or RGB hex.")
+@click.option("--brightness", type=int, default=None, help="Custom white brightness.")
+@click.option("--temperature", type=int, default=None, help="Custom white temperature.")
+@click.option("--query", default=None, help="Device name or id.")
+@click.pass_obj
+def lamp_power_memory(
+    ctx: CLIContext,
+    mode: str,
+    color: str | None,
+    brightness: int | None,
+    temperature: int | None,
+    query: str | None,
+) -> None:
+    """Set the state after power returns: lamp power-memory restore."""
+    ctx.device_action(
+        query,
+        "lamp",
+        lambda p, s, t: p.set_power_memory(s, t, mode, color, brightness, temperature),
+        f"Power memory: {mode}.",
+    )

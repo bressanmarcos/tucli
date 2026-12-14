@@ -171,6 +171,15 @@ def test_lamp_and_feeder():
     status = lamp.status(schema, scene_transport)
     assert status["values"]["scene"]["units"][0]["hue"] == 0
     assert status["values"]["countdown"] == 600
+    lamp.set_do_not_disturb(schema, transport, True)
+    assert transport.writes[-1] == {"34": True}
+    lamp.set_power_memory(schema, transport, "restore")
+    assert transport.writes[-1] == {"33": "AAEAAAPoA+gD6AH0"}
+    power_transport = FakeTransport({"33": "AAEAAAPoA+gDNAII", "34": True})
+    status = lamp.status(schema, power_transport)
+    assert status["values"]["power_memory"]["mode"] == "restore"
+    assert status["values"]["power_memory"]["brightness"] == 820
+    assert status["values"]["do_not_disturb"] is True
     feeder_schema = parse_schema(detail(category="cwwsq"))
     feeder = FeederProfile()
     feeder.feed(feeder_schema, transport, 2)
@@ -280,6 +289,8 @@ def detail(category="sd", dps=None):
             {"id": 27, "code": "music_data", "mode": "wr", "type": "string"},
             {"id": 25, "code": "scene_data", "mode": "rw", "type": "string"},
             {"id": 26, "code": "countdown", "mode": "rw", "type": "value"},
+            {"id": 33, "code": "power_memory", "mode": "rw", "type": "raw"},
+            {"id": 34, "code": "do_not_disturb", "mode": "rw", "type": "bool"},
             {
                 "id": 22,
                 "code": "bright_value_v2",
