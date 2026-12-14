@@ -1,6 +1,6 @@
 [project]
 name = "tucli"
-version = "0.5.0"
+version = "0.6.0"
 description = "Unofficial CLI for Tuya / Smart Life and other white-label apps"
 readme = "README.md"
 requires-python = ">=3.11"

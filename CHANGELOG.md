@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.6.0 (2026-12-14)
+
+### Features
+
+- **lamp**: Add do-not-disturb and power-memory commands
+  ([`4878229`](https://github.com/bressanmarcos/tucli/commit/4878229e8c98df719a6884d3ca8854ad5092df77))
+
+
 ## v0.5.0 (2026-12-14)
 
 ### Features
