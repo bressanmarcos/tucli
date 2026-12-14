@@ -197,6 +197,13 @@ def test_lamp_and_feeder():
     assert status["values"]["power_memory"]["mode"] == "restore"
     assert status["values"]["power_memory"]["brightness"] == 820
     assert status["values"]["do_not_disturb"] is True
+    lamp.set_sleep_wake(schema, transport, "sleep", "23:00", minutes=30)
+    sleep_frame = transport.writes[-1]["31"]
+    status = lamp.status(schema, FakeTransport({"31": sleep_frame, "32": "AAA="}))
+    assert status["values"]["sleep"]["nodes"][0]["time"] == "23:00"
+    assert status["values"]["wakeup"] == {"nodes": []}
+    lamp.set_sleep_wake(schema, transport, "sleep", None)
+    assert transport.writes[-1] == {"31": "AAA="}
     rhythm = "AAEAfwQBBh4AAAAAFBkBCh4AAAAAZGQBFAkAAAAAJR4BFisAAAAABQA="
     rhythm_transport = FakeTransport({"30": rhythm})
     status = lamp.status(schema, rhythm_transport)
@@ -335,6 +342,8 @@ def detail(category="sd", dps=None):
             {"id": 24, "code": "colour_data", "mode": "rw", "type": "string"},
             {"id": 27, "code": "music_data", "mode": "wr", "type": "string"},
             {"id": 30, "code": "rhythm_mode", "mode": "rw", "type": "raw"},
+            {"id": 31, "code": "sleep_mode", "mode": "rw", "type": "raw"},
+            {"id": 32, "code": "wakeup_mode", "mode": "rw", "type": "raw"},
             {"id": 25, "code": "scene_data", "mode": "rw", "type": "string"},
             {"id": 26, "code": "countdown", "mode": "rw", "type": "value"},
             {"id": 33, "code": "power_memory", "mode": "rw", "type": "raw"},

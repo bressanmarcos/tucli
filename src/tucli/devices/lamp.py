@@ -38,6 +38,8 @@ class LampProfile(DeviceProfile):
         "do_not_disturb": ("do_not_disturb",),
         "power_memory": ("power_memory",),
         "rhythm": ("rhythm_mode",),
+        "sleep": ("sleep_mode",),
+        "wakeup": ("wakeup_mode",),
     }
 
     def status(
@@ -67,6 +69,8 @@ class LampProfile(DeviceProfile):
             "do_not_disturb",
             "power_memory",
             "rhythm",
+            "sleep",
+            "wakeup",
         ):
             try:
                 code = self.code_for(schema, friendly)
@@ -81,6 +85,9 @@ class LampProfile(DeviceProfile):
             values["power_memory"] = _decode_power_memory(values["power_memory"])
         if isinstance(values.get("rhythm"), str):
             values["rhythm"] = _decode_rhythm(values["rhythm"])
+        for plan in ("sleep", "wakeup"):
+            if isinstance(values.get(plan), str):
+                values[plan] = _decode_sleep_wake(values[plan], wake=plan == "wakeup")
         colour: Any = values.get("colour")
         if values.get("mode") == "colour" and isinstance(colour, dict):
             # Like the app panel: in colour mode the brightness slider
@@ -452,6 +459,70 @@ class LampProfile(DeviceProfile):
             schema, transport, {"rhythm": base64.b64encode(bytes(frame)).decode()}
         )
 
+    def set_sleep_wake(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        plan: str,
+        start: str | None,
+        minutes: int = 30,
+        brightness: int = 50,
+        temperature: int = 0,
+        hold_minutes: int = 0,
+    ) -> Any:
+        """Set or clear a sleep or wake-up light plan.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            plan: ``sleep`` or ``wakeup``.
+            start: Start time ``HH:MM``, or None to clear the plan.
+            minutes: Gradation duration, in 5-minute steps up to 120.
+            brightness: White brightness percent.
+            temperature: White temperature percent.
+            hold_minutes: Wake-up only: minutes to hold before off.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When an argument is invalid.
+        """
+        if plan not in ("sleep", "wakeup"):
+            raise TucliError("plan must be sleep or wakeup")
+        if start is None:
+            frame = bytes([0, 0])
+        else:
+            hour_text, _, minute_text = start.partition(":")
+            hour, minute = int(hour_text), int(minute_text)
+            if not (0 <= hour <= 23 and 0 <= minute <= 59):
+                raise TucliError(f"invalid start time {start!r}")
+            if not 5 <= minutes <= 120 or minutes % 5:
+                raise TucliError("minutes must be a multiple of 5, up to 120")
+            if not (0 <= brightness <= 100 and 0 <= temperature <= 100):
+                raise TucliError("brightness and temperature must be 0 to 100")
+            node = bytes(
+                [
+                    1,
+                    0x7F,
+                    minutes // 5,
+                    hour,
+                    minute,
+                    0,
+                    0,
+                    0,
+                    0,
+                    brightness,
+                    temperature,
+                ]
+            )
+            if plan == "wakeup":
+                if not 0 <= hold_minutes <= 120 or hold_minutes % 5:
+                    raise TucliError("hold minutes must be a multiple of 5, up to 120")
+                node += bytes([hold_minutes // 5])
+            frame = bytes([0, 1]) + node
+        return self.publish(schema, transport, {plan: base64.b64encode(frame).decode()})
+
 
 _POWER_MEMORY_MODES = {"default": 0, "restore": 1, "custom": 2}
 
@@ -594,3 +665,32 @@ def _decode_rhythm(data: str) -> dict[str, Any] | str:
         "days": frame[3],
         "nodes": nodes,
     }
+
+
+def _decode_sleep_wake(data: str, *, wake: bool) -> dict[str, Any] | str:
+    """Decode a sleep or wake-up plan raw frame."""
+    # Version, node count, then nodes: switch, day mask, gradation
+    # steps of 5 minutes, hour, minute, hue, saturation, colour value,
+    # white brightness, temperature, and hold steps for wake-up.
+    try:
+        frame = base64.b64decode(data, validate=True)
+    except ValueError:
+        return data
+    node_size = 12 if wake else 11
+    if len(frame) < 2 or (len(frame) - 2) % node_size:
+        return data
+    nodes = []
+    for start in range(2, len(frame), node_size):
+        node = frame[start : start + node_size]
+        entry: dict[str, Any] = {
+            "enabled": bool(node[0]),
+            "days": node[1],
+            "minutes": node[2] * 5,
+            "time": f"{node[3]:02d}:{node[4]:02d}",
+            "brightness": node[9],
+            "temperature": node[10],
+        }
+        if wake:
+            entry["hold_minutes"] = node[11] * 5
+        nodes.append(entry)
+    return {"nodes": nodes}

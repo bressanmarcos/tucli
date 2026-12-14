@@ -290,3 +290,37 @@ def lamp_rhythm(ctx: CLIContext, state: str, query: str | None) -> None:
         lambda p, s, t: p.set_rhythm(s, t, state == "on"),
         f"Rhythm: {state}.",
     )
+
+
+def _sleep_wake_command(command: str, plan: str, help_text: str) -> None:
+    """Register a sleep or wake-up plan command."""
+
+    @lamp.command(command, help=help_text)
+    @click.argument("start", required=False)
+    @click.option("--minutes", type=int, default=30, show_default=True)
+    @click.option("--brightness", type=int, default=50, show_default=True)
+    @click.option("--temperature", type=int, default=0, show_default=True)
+    @click.option("--hold", type=int, default=0, show_default=True)
+    @click.option("--query", default=None, help="Device name or id.")
+    @click.pass_obj
+    def _command(
+        ctx: CLIContext,
+        start: str | None,
+        minutes: int,
+        brightness: int,
+        temperature: int,
+        hold: int,
+        query: str | None,
+    ) -> None:
+        ctx.device_action(
+            query,
+            "lamp",
+            lambda p, s, t: p.set_sleep_wake(
+                s, t, plan, start, minutes, brightness, temperature, hold
+            ),
+            f"{command}: {start or 'off'}.",
+        )
+
+
+_sleep_wake_command("sleep-plan", "sleep", "Fade out from HH:MM; no time clears it.")
+_sleep_wake_command("wake-plan", "wakeup", "Fade in from HH:MM; no time clears it.")
