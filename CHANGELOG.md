@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.7.0 (2026-12-14)
+
+### Features
+
+- **vacuum**: Add setting toggles and dust collection
+  ([`421ff7d`](https://github.com/bressanmarcos/tucli/commit/421ff7d2f0511d7c170eef32b202c9676dbe6b8b))
+
+
 ## v0.6.0 (2026-12-14)
 
 ### Features
