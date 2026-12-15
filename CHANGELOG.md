@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.14.0 (2026-12-15)
+
+### Features
+
+- **vacuum**: Decode cleaning schedules
+  ([`df1334d`](https://github.com/bressanmarcos/tucli/commit/df1334dab60cae4bbbd460f70ab044597beb0bfd))
+
+
 ## v0.13.0 (2026-12-15)
 
 ### Features
