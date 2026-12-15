@@ -402,6 +402,54 @@ class VacuumProfile(DeviceProfile):
             raise TucliError("volume must be between 0 and 100")
         return self.publish(schema, transport, {"volume": percent})
 
+    def room_properties(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+    ) -> dict[str, Any]:
+        """Return the last room properties the robot reported.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to read from.
+
+        Returns:
+            One mapping per room with suction, cistern, y_mop and
+            clean_times.
+
+        Raises:
+            TucliError: When the robot has not reported properties.
+        """
+        code = self.code_for(schema, "command_trans")
+        value = transport.get_dps().get(schema.id_for(code))
+        properties = decode_room_properties(str(value or ""))
+        if properties is None:
+            raise TucliError("robot has not reported room properties yet")
+        return {"rooms": properties}
+
+    def set_room_properties(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        properties: list[dict[str, Any]],
+    ) -> Any:
+        """Set per-room suction, water, Y-mop and passes.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            properties: Mappings with ``room_id``, ``suction``,
+                ``cistern``, ``y_mop`` and ``clean_times``.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(
+            schema,
+            transport,
+            {"command_trans": to_dp_base64(encode_room_properties(properties))},
+        )
+
     def clean_rooms(
         self,
         schema: DeviceSchema,
@@ -628,6 +676,72 @@ def encode_room_clean(room_ids: list[int], *, clean_times: int = 1) -> str:
     return encode_standard("14", data)
 
 
+def encode_room_properties(properties: list[dict[str, Any]]) -> str:
+    """Encode per-room preferences (0x22).
+
+    Each room record is room id, suction, cistern, Y-mop and clean
+    times, one byte each. Suction and cistern use the index of their
+    level tuples; ``None`` encodes as ``ff``, meaning unset.
+
+    Args:
+        properties: Mappings with ``room_id``, ``suction``,
+            ``cistern``, ``y_mop`` and ``clean_times``.
+
+    Returns:
+        Framed command as hex text.
+
+    Raises:
+        TucliError: For an unknown level or empty input.
+    """
+    if not properties:
+        raise TucliError("at least one room is required")
+    data = f"{len(properties):02x}"
+    for room in properties:
+        data += (
+            f"{int(room['room_id']) & 0xFF:02x}"
+            f"{_level_byte(room.get('suction'), SUCTION_LEVELS)}"
+            f"{_level_byte(room.get('cistern'), CISTERN_LEVELS)}"
+            f"{1 if room.get('y_mop') else 0:02x}"
+            f"{int(room.get('clean_times', 1)) & 0xFF:02x}"
+        )
+    return encode_standard("22", data)
+
+
+def decode_room_properties(value: str) -> list[dict[str, Any]] | None:
+    """Decode a room properties report (0x23) from command_trans.
+
+    Args:
+        value: Base64 frame as reported in the data point.
+
+    Returns:
+        One mapping per room, or None when the frame is not a room
+        properties report.
+    """
+    try:
+        frame = base64.b64decode(value, validate=True)
+    except ValueError:
+        return None
+    if len(frame) < 5 or frame[0] != 0xAA or frame[3] != 0x23:
+        return None
+    count = frame[4]
+    records = frame[5:-1]
+    if len(records) != count * 5:
+        return None
+    properties = []
+    for start in range(0, len(records), 5):
+        room_id, suction, cistern, y_mop, clean_times = records[start : start + 5]
+        properties.append(
+            {
+                "room_id": room_id,
+                "suction": _level_name(suction, SUCTION_LEVELS),
+                "cistern": _level_name(cistern, CISTERN_LEVELS),
+                "y_mop": bool(y_mop),
+                "clean_times": clean_times,
+            }
+        )
+    return properties
+
+
 def encode_spot_clean(
     x: float,
     y: float,
@@ -840,3 +954,19 @@ def _deal_scale(value: float, map_scale: int = 1) -> int:
 def _checksum(payload_hex: str) -> str:
     total = sum(int(payload_hex[i : i + 2], 16) for i in range(0, len(payload_hex), 2))
     return f"{total % 256:02x}"
+
+
+def _level_byte(level: Any, levels: tuple[str, ...]) -> str:
+    """Encode a named level as its index byte, ``ff`` when unset."""
+    if level is None:
+        return "ff"
+    if level not in levels:
+        raise TucliError(f"level must be one of: {', '.join(levels)}")
+    return f"{levels.index(level):02x}"
+
+
+def _level_name(byte: int, levels: tuple[str, ...]) -> str | None:
+    """Decode a level index byte back to its name."""
+    if byte >= len(levels):
+        return None
+    return levels[byte]

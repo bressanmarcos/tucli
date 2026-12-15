@@ -141,6 +141,31 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"18": True}
     profile.drive(schema, transport, "stop")
     assert transport.writes[-1] == {"12": "stop"}
+    profile.set_room_properties(
+        schema,
+        transport,
+        [
+            {
+                "room_id": 1,
+                "suction": "strong",
+                "cistern": "middle",
+                "y_mop": True,
+                "clean_times": 1,
+            },
+            {
+                "room_id": 2,
+                "suction": "normal",
+                "cistern": "low",
+                "y_mop": True,
+                "clean_times": 1,
+            },
+        ],
+    )
+    assert transport.writes[-1] == {"15": "qgAMIgIBAwIBAQICAQEBMw=="}
+    report = FakeTransport({"15": "qgAMIwIBAwIBAQICAQEBNA=="})
+    properties = profile.room_properties(schema, report)["rooms"]
+    assert properties[0]["suction"] == "strong"
+    assert properties[1]["cistern"] == "low"
 
 
 def test_lamp_and_feeder():
