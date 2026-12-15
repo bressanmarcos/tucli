@@ -217,6 +217,53 @@ def vacuum_drive(ctx: CLIContext, direction: str, query: str | None) -> None:
     )
 
 
+@vacuum.command("room-properties")
+@click.argument("query", required=False)
+@click.pass_obj
+def vacuum_room_properties(ctx: CLIContext, query: str | None) -> None:
+    """Show per-room suction, water and passes last reported."""
+    ctx.device_action(query, "vacuum", lambda p, s, t: p.room_properties(s, t), "")
+
+
+@vacuum.command("set-room-properties")
+@click.argument("rooms")
+@click.option("--passes", type=int, default=1, show_default=True)
+@click.option(
+    "--y-mop", type=click.Choice(["on", "off"]), default="on", show_default=True
+)
+@click.option("--query", default=None, help="Device name or id.")
+@click.pass_obj
+def vacuum_set_room_properties(
+    ctx: CLIContext,
+    rooms: str,
+    passes: int,
+    y_mop: str,
+    query: str | None,
+) -> None:
+    """Set per-room preferences: 1:strong/middle,2:normal/low."""
+    properties = []
+    for entry in rooms.split(","):
+        room_id, _, levels = entry.partition(":")
+        suction, _, cistern = levels.partition("/")
+        if not room_id.isdigit() or not suction or not cistern:
+            raise TucliError(f"invalid room entry {entry!r}, use id:suction/cistern")
+        properties.append(
+            {
+                "room_id": int(room_id),
+                "suction": suction,
+                "cistern": cistern,
+                "y_mop": y_mop == "on",
+                "clean_times": passes,
+            }
+        )
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.set_room_properties(s, t, properties),
+        f"Room properties set for {len(properties)} rooms.",
+    )
+
+
 @vacuum.command("rooms")
 @click.argument("query", required=False)
 @click.pass_obj
