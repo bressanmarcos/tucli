@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.11.0 (2026-12-15)
+
+### Features
+
+- **lamp**: Decode circadian rhythm and toggle it
+  ([`129a450`](https://github.com/bressanmarcos/tucli/commit/129a4506185a5030fcef7b61f5bea2470f836fc3))
+
+
 ## v0.10.0 (2026-12-14)
 
 ### Features
