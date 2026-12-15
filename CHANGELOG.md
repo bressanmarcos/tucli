@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.12.0 (2026-12-15)
+
+### Features
+
+- **lamp**: Add sleep and wake-up plans
+  ([`8997026`](https://github.com/bressanmarcos/tucli/commit/89970260931b794b2ca93b60c9c68e131b8b266c))
+
+
 ## v0.11.0 (2026-12-15)
 
 ### Features
