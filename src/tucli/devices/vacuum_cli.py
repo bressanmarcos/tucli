@@ -217,6 +217,14 @@ def vacuum_drive(ctx: CLIContext, direction: str, query: str | None) -> None:
     )
 
 
+@vacuum.command("schedules")
+@click.argument("query", required=False)
+@click.pass_obj
+def vacuum_schedules(ctx: CLIContext, query: str | None) -> None:
+    """Show cleaning schedules: days, time and rooms."""
+    ctx.device_action(query, "vacuum", lambda p, s, t: p.schedules(s, t), "")
+
+
 @vacuum.command("room-properties")
 @click.argument("query", required=False)
 @click.pass_obj
