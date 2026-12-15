@@ -37,6 +37,7 @@ class LampProfile(DeviceProfile):
         "countdown": ("countdown", "countdown_1"),
         "do_not_disturb": ("do_not_disturb",),
         "power_memory": ("power_memory",),
+        "rhythm": ("rhythm_mode",),
     }
 
     def status(
@@ -65,6 +66,7 @@ class LampProfile(DeviceProfile):
             "countdown",
             "do_not_disturb",
             "power_memory",
+            "rhythm",
         ):
             try:
                 code = self.code_for(schema, friendly)
@@ -77,6 +79,8 @@ class LampProfile(DeviceProfile):
             values["scene"] = _decode_scene(values["scene"])
         if isinstance(values.get("power_memory"), str):
             values["power_memory"] = _decode_power_memory(values["power_memory"])
+        if isinstance(values.get("rhythm"), str):
+            values["rhythm"] = _decode_rhythm(values["rhythm"])
         colour: Any = values.get("colour")
         if values.get("mode") == "colour" and isinstance(colour, dict):
             # Like the app panel: in colour mode the brightness slider
@@ -416,6 +420,38 @@ class LampProfile(DeviceProfile):
             {"power_memory": base64.b64encode(frame).decode()},
         )
 
+    def set_rhythm(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        on: bool,
+    ) -> Any:
+        """Turn the circadian rhythm task on or off, keeping its nodes.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            on: Desired state.
+
+        Returns:
+            Transport result.
+
+        Raises:
+            TucliError: When the stored rhythm frame cannot be read.
+        """
+        code = self.code_for(schema, "rhythm")
+        current = transport.get_dps().get(schema.id_for(code))
+        try:
+            frame = bytearray(base64.b64decode(str(current), validate=True))
+        except ValueError:
+            frame = bytearray()
+        if len(frame) < 5:
+            raise TucliError("no rhythm plan stored on the lamp")
+        frame[1] = 1 if on else 0
+        return self.publish(
+            schema, transport, {"rhythm": base64.b64encode(bytes(frame)).decode()}
+        )
+
 
 _POWER_MEMORY_MODES = {"default": 0, "restore": 1, "custom": 2}
 
@@ -525,4 +561,36 @@ def _decode_power_memory(data: str) -> dict[str, Any] | str:
         "value": value,
         "brightness": brightness,
         "temperature": temperature,
+    }
+
+
+def _decode_rhythm(data: str) -> dict[str, Any] | str:
+    """Decode the circadian rhythm raw frame."""
+    # Version, task switch, mode, day mask, node count, then 9-byte
+    # nodes: switch, hour, minute, hue, saturation, colour value,
+    # white brightness, temperature.
+    try:
+        frame = base64.b64decode(data, validate=True)
+    except ValueError:
+        return data
+    if len(frame) < 5 or (len(frame) - 5) % 9:
+        return data
+    nodes = []
+    for start in range(5, len(frame), 9):
+        node = frame[start : start + 9]
+        nodes.append(
+            {
+                "enabled": bool(node[0]),
+                "time": f"{node[1]:02d}:{node[2]:02d}",
+                "hue": int.from_bytes(node[3:5], "big"),
+                "saturation": node[5],
+                "value": node[6],
+                "brightness": node[7],
+                "temperature": node[8],
+            }
+        )
+    return {
+        "enabled": bool(frame[1]),
+        "days": frame[3],
+        "nodes": nodes,
     }
