@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.13.0 (2026-12-15)
+
+### Features
+
+- **vacuum**: Add per-room property commands
+  ([`5ca23c0`](https://github.com/bressanmarcos/tucli/commit/5ca23c0c90304c989e5f6cbad6944e1e290e0bef))
+
+
 ## v0.12.0 (2026-12-15)
 
 ### Features
