@@ -54,6 +54,7 @@ tucli vacuum collect-dust
 tucli vacuum rooms
 tucli vacuum set-room-properties "1:strong/middle,2:normal/low"
 tucli vacuum room-properties
+tucli vacuum schedules
 tucli vacuum clean --rooms "Living room,Kitchen"
 tucli feeder feed --portions 2
 tucli dps list

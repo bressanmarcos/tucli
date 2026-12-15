@@ -65,6 +65,7 @@ class VacuumProfile(DeviceProfile):
         "seek": ("seek",),
         "volume": ("volume_set",),
         "command_trans": ("command_trans",),
+        "device_timer": ("device_timer",),
         "direction": ("direction_control",),
         "do_not_disturb": ("do_not_disturb", "switch_disturb"),
         "break_clean": ("break_clean",),
@@ -402,6 +403,30 @@ class VacuumProfile(DeviceProfile):
             raise TucliError("volume must be between 0 and 100")
         return self.publish(schema, transport, {"volume": percent})
 
+    def schedules(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+    ) -> dict[str, Any]:
+        """Return the cleaning schedules the robot reported.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to read from.
+
+        Returns:
+            Schedules with days, time, rooms and cleaning levels.
+
+        Raises:
+            TucliError: When no schedule frame was reported.
+        """
+        code = self.code_for(schema, "device_timer")
+        value = transport.get_dps().get(schema.id_for(code))
+        schedules = decode_schedules(str(value or ""))
+        if schedules is None:
+            raise TucliError("robot has not reported schedules yet")
+        return {"schedules": schedules}
+
     def room_properties(
         self,
         schema: DeviceSchema,
@@ -674,6 +699,56 @@ def encode_room_clean(room_ids: list[int], *, clean_times: int = 1) -> str:
     data = f"{clean_times & 0xFF:02x}{len(room_ids) & 0xFF:02x}"
     data += "".join(f"{room & 0xFF:02x}" for room in room_ids)
     return encode_standard("14", data)
+
+
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def decode_schedules(value: str) -> list[dict[str, Any]] | None:
+    """Decode a device_timer report (0x31).
+
+    After the framing and timezone byte, each schedule is enabled,
+    weekday mask (bit 0 is Monday), hour, minute, room count, room
+    ids, then clean mode, suction, cistern and sweep count.
+
+    Args:
+        value: Base64 frame as reported in the data point.
+
+    Returns:
+        One mapping per schedule, or None for other frames.
+    """
+    try:
+        frame = base64.b64decode(value, validate=True)
+    except ValueError:
+        return None
+    if len(frame) < 7 or frame[0] != 0xAA or frame[3] != 0x31:
+        return None
+    schedules = []
+    pos = 6
+    for _ in range(frame[5]):
+        if pos + 5 > len(frame) - 1:
+            return None
+        enabled, mask, hour, minute, room_count = frame[pos : pos + 5]
+        pos += 5
+        room_ids = list(frame[pos : pos + room_count])
+        pos += room_count
+        if pos + 4 > len(frame) - 1:
+            return None
+        clean_mode, suction, cistern, sweep_count = frame[pos : pos + 4]
+        pos += 4
+        schedules.append(
+            {
+                "enabled": bool(enabled),
+                "days": [day for bit, day in enumerate(WEEKDAYS) if mask & (1 << bit)],
+                "time": f"{hour:02d}:{minute:02d}",
+                "room_ids": room_ids,
+                "suction": _level_name(suction, SUCTION_LEVELS),
+                "cistern": _level_name(cistern, CISTERN_LEVELS),
+                "clean_mode": clean_mode,
+                "sweep_count": sweep_count,
+            }
+        )
+    return schedules
 
 
 def encode_room_properties(properties: list[dict[str, Any]]) -> str:

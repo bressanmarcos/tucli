@@ -164,6 +164,15 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"15": "qgAMIgIBAwIBAQICAQEBMw=="}
     report = FakeTransport({"15": "qgAMIwIBAwIBAQICAQEBNA=="})
     properties = profile.room_properties(schema, report)["rooms"]
+    timer = "qgAlMf0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqs="
+    schedules = profile.schedules(schema, FakeTransport({"32": timer}))["schedules"]
+    assert schedules[0]["days"] == ["sat"]
+    assert schedules[0]["time"] == "15:00"
+    assert schedules[1]["days"] == ["mon", "tue", "wed", "thu", "fri", "sun"]
+    assert schedules[1]["room_ids"] == [2, 7, 11, 8, 5]
+    assert schedules[1]["suction"] == "normal"
+    assert schedules[1]["cistern"] == "low"
+    assert schedules[2]["enabled"] is False
     assert properties[0]["suction"] == "strong"
     assert properties[1]["cistern"] == "low"
 
@@ -344,6 +353,7 @@ def detail(category="sd", dps=None):
             },
             {"id": 11, "code": "seek", "mode": "rw", "type": "bool"},
             {"id": 15, "code": "command_trans", "mode": "rw", "type": "raw"},
+            {"id": 32, "code": "device_timer", "mode": "rw", "type": "raw"},
             {"id": 12, "code": "direction_control", "mode": "rw", "type": "enum"},
             {"id": 17, "code": "edge_brush_life", "mode": "rw", "type": "value"},
             {"id": 18, "code": "edge_brush_life_reset", "mode": "rw", "type": "bool"},
