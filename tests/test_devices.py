@@ -131,7 +131,10 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"145": True}
     profile.set_dust_collection_num(schema, transport, 2)
     assert transport.writes[-1] == {"37": 2}
-    status = profile.status(schema, FakeTransport({"45": True, "145": False}))
+    status = profile.status(
+        schema, FakeTransport({"45": True, "145": False, "26": "AAEC"})
+    )
+    assert status["values"]["disturb_time"] == "AAEC"
     assert status["values"]["auto_boost"] is True
     assert status["values"]["light"] is True
     status = profile.status(schema, FakeTransport({"17": 5042, "28": 0}))
@@ -359,6 +362,7 @@ def detail(category="sd", dps=None):
             {"id": 18, "code": "edge_brush_life_reset", "mode": "rw", "type": "bool"},
             {"id": 28, "code": "fault", "mode": "rw", "type": "value"},
             {"id": 25, "code": "do_not_disturb", "mode": "rw", "type": "bool"},
+            {"id": 26, "code": "disturb_time_set", "mode": "rw", "type": "raw"},
             {"id": 27, "code": "break_clean", "mode": "rw", "type": "bool"},
             {"id": 37, "code": "dust_collection_num", "mode": "rw", "type": "value"},
             {"id": 38, "code": "dust_collection_switch", "mode": "rw", "type": "bool"},
