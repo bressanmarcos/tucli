@@ -643,10 +643,12 @@ def decode_map_rooms(data: bytes) -> list[dict[str, Any]]:
         return []
     hexd = data.hex()
     version = int(hexd[0:2], 16)
+    # Header layout in hex chars: version (2), map id (4), stable
+    # flag (2), then width and height as 4-char big-endian values.
     header_len = 52 if version == 3 else 48
     header = hexd[:header_len]
-    width = int(header[10:14], 16)
-    height = int(header[14:18], 16)
+    width = int(header[8:12], 16)
+    height = int(header[12:16], 16)
     before = int(header[header_len - 12 : header_len - 4], 16)
     after = int(header[header_len - 4 : header_len], 16)
     if width <= 0 or height <= 0:
