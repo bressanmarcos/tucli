@@ -42,6 +42,20 @@ SETTINGS = (
     "do_not_disturb",
 )
 
+# Tuya data point code carrying the cleaning schedule frame. The
+# robot reports schedules on it (command 0x31) and accepts the
+# replacement frame on the same point (command 0x30).
+DP_DEVICE_TIMER = "device_timer"
+
+# Command byte, as hex, that writes cleaning schedules inside the
+# device_timer frame. Its report counterpart is 0x31, decoded by
+# decode_schedules.
+CMD_WRITE_SCHEDULES = "30"
+
+# UTC offset in hours stored in the schedule frame when the caller
+# does not say otherwise: America/Sao_Paulo, no daylight saving.
+DEFAULT_TIMEZONE_OFFSET = -3
+
 
 class VacuumProfile(DeviceProfile):
     """Laser robot vacuums."""
@@ -65,7 +79,7 @@ class VacuumProfile(DeviceProfile):
         "seek": ("seek",),
         "volume": ("volume_set",),
         "command_trans": ("command_trans",),
-        "device_timer": ("device_timer",),
+        DP_DEVICE_TIMER: (DP_DEVICE_TIMER,),
         "direction": ("direction_control",),
         "do_not_disturb": ("do_not_disturb", "switch_disturb"),
         "break_clean": ("break_clean",),
@@ -420,7 +434,7 @@ class VacuumProfile(DeviceProfile):
         Raises:
             TucliError: When no schedule frame was reported.
         """
-        code = self.code_for(schema, "device_timer")
+        code = self.code_for(schema, DP_DEVICE_TIMER)
         value = transport.get_dps().get(schema.id_for(code))
         schedules = decode_schedules(str(value or ""))
         if schedules is None:
@@ -433,7 +447,7 @@ class VacuumProfile(DeviceProfile):
         transport: Transport,
         schedules: list[dict[str, Any]],
         *,
-        timezone_offset: int = -3,
+        timezone_offset: int = DEFAULT_TIMEZONE_OFFSET,
     ) -> Any:
         """Replace the cleaning schedules.
 
@@ -447,7 +461,7 @@ class VacuumProfile(DeviceProfile):
             Transport result.
         """
         frame = encode_schedules(schedules, timezone_offset=timezone_offset)
-        return self.publish(schema, transport, {"device_timer": to_dp_base64(frame)})
+        return self.publish(schema, transport, {DP_DEVICE_TIMER: to_dp_base64(frame)})
 
     def room_properties(
         self,
@@ -774,7 +788,7 @@ def decode_schedules(value: str) -> list[dict[str, Any]] | None:
 
 
 def encode_schedules(
-    schedules: list[dict[str, Any]], *, timezone_offset: int = -3
+    schedules: list[dict[str, Any]], *, timezone_offset: int = DEFAULT_TIMEZONE_OFFSET
 ) -> str:
     """Encode cleaning schedules for device_timer (0x30).
 
@@ -821,7 +835,7 @@ def encode_schedules(
             f"{_level_byte(schedule.get('cistern'), CISTERN_LEVELS)}"
             f"{int(schedule.get('sweep_count', 1)) & 0xFF:02x}"
         )
-    return encode_standard("30", data)
+    return encode_standard(CMD_WRITE_SCHEDULES, data)
 
 
 def encode_room_properties(properties: list[dict[str, Any]]) -> str:

@@ -10,6 +10,7 @@ import click
 from tucli.devices.vacuum import (
     CISTERN_LEVELS,
     CONSUMABLES,
+    DEFAULT_TIMEZONE_OFFSET,
     DIRECTIONS,
     SUCTION_LEVELS,
     VacuumProfile,
@@ -228,7 +229,9 @@ def vacuum_schedules(ctx: CLIContext, query: str | None) -> None:
 
 @vacuum.command("set-schedules")
 @click.argument("schedules_json")
-@click.option("--timezone-offset", type=int, default=-3, show_default=True)
+@click.option(
+    "--timezone-offset", type=int, default=DEFAULT_TIMEZONE_OFFSET, show_default=True
+)
 @click.option("--query", default=None, help="Device name or id.")
 @click.pass_obj
 def vacuum_set_schedules(

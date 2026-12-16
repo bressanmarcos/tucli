@@ -174,6 +174,8 @@ def test_vacuum_clean_rooms_sequence():
     assert schedules[1]["cistern"] == "low"
     assert schedules[2]["enabled"] is False
     profile.set_schedules(schema, transport, schedules)
+    # Same captured frame as the report above, with the write
+    # command byte 0x30 in place of the report byte 0x31.
     written = transport.writes[-1]["32"]
     assert written == "qgAlMP0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqo="
     assert properties[0]["suction"] == "strong"
