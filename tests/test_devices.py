@@ -173,6 +173,10 @@ def test_vacuum_clean_rooms_sequence():
     assert schedules[1]["suction"] == "normal"
     assert schedules[1]["cistern"] == "low"
     assert schedules[2]["enabled"] is False
+    profile.set_room_order(schema, transport, [5, 7, 2])
+    assert transport.writes[-1] == {"15": "qgAFJgMFBwI3"}
+    with pytest.raises(TucliError):
+        profile.set_room_order(schema, transport, [5, 5])
     assert properties[0]["suction"] == "strong"
     assert properties[1]["cistern"] == "low"
 

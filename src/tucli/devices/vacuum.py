@@ -475,6 +475,31 @@ class VacuumProfile(DeviceProfile):
             {"command_trans": to_dp_base64(encode_room_properties(properties))},
         )
 
+    def set_room_order(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        room_ids: list[int],
+    ) -> Any:
+        """Set the global room cleaning order (experimental).
+
+        The robot does not echo this command back, so there is no
+        read-back confirmation yet.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            room_ids: Room ids in cleaning order.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(
+            schema,
+            transport,
+            {"command_trans": to_dp_base64(encode_room_order(room_ids))},
+        )
+
     def clean_rooms(
         self,
         schema: DeviceSchema,
@@ -815,6 +840,30 @@ def decode_room_properties(value: str) -> list[dict[str, Any]] | None:
             }
         )
     return properties
+
+
+def encode_room_order(room_ids: list[int]) -> str:
+    """Encode the global room order command (0x26, experimental).
+
+    Payload is the room count followed by room ids in order. The
+    robot sends no report for this command, so the layout is not
+    confirmed by an echo yet.
+
+    Args:
+        room_ids: Room ids in cleaning order.
+
+    Returns:
+        Framed command as hex text.
+
+    Raises:
+        TucliError: For empty or duplicated room ids.
+    """
+    if not room_ids:
+        raise TucliError("at least one room is required")
+    if len(set(room_ids)) != len(room_ids):
+        raise TucliError("room ids must not repeat")
+    data = f"{len(room_ids):02x}" + "".join(f"{room & 0xFF:02x}" for room in room_ids)
+    return encode_standard("26", data)
 
 
 def encode_spot_clean(
