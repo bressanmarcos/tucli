@@ -164,7 +164,7 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"15": "qgAMIgIBAwIBAQICAQEBMw=="}
     report = FakeTransport({"15": "qgAMIwIBAwIBAQICAQEBNA=="})
     properties = profile.room_properties(schema, report)["rooms"]
-    timer = "qgAlMf0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqs="
+    timer = "qgAlMf0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqo="
     schedules = profile.schedules(schema, FakeTransport({"32": timer}))["schedules"]
     assert schedules[0]["days"] == ["sat"]
     assert schedules[0]["time"] == "15:00"
@@ -173,6 +173,9 @@ def test_vacuum_clean_rooms_sequence():
     assert schedules[1]["suction"] == "normal"
     assert schedules[1]["cistern"] == "low"
     assert schedules[2]["enabled"] is False
+    profile.set_schedules(schema, transport, schedules)
+    written = transport.writes[-1]["32"]
+    assert written == "qgAlMP0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqo="
     assert properties[0]["suction"] == "strong"
     assert properties[1]["cistern"] == "low"
 

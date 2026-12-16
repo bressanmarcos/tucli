@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 import click
@@ -223,6 +224,34 @@ def vacuum_drive(ctx: CLIContext, direction: str, query: str | None) -> None:
 def vacuum_schedules(ctx: CLIContext, query: str | None) -> None:
     """Show cleaning schedules: days, time and rooms."""
     ctx.device_action(query, "vacuum", lambda p, s, t: p.schedules(s, t), "")
+
+
+@vacuum.command("set-schedules")
+@click.argument("schedules_json")
+@click.option("--timezone-offset", type=int, default=-3, show_default=True)
+@click.option("--query", default=None, help="Device name or id.")
+@click.pass_obj
+def vacuum_set_schedules(
+    ctx: CLIContext,
+    schedules_json: str,
+    timezone_offset: int,
+    query: str | None,
+) -> None:
+    """Replace schedules from JSON, as shown by vacuum schedules."""
+    try:
+        schedules = json.loads(schedules_json)
+    except ValueError as error:
+        raise TucliError(f"invalid schedules JSON: {error}") from error
+    if not isinstance(schedules, list):
+        raise TucliError("schedules JSON must be a list")
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.set_schedules(
+            s, t, schedules, timezone_offset=timezone_offset
+        ),
+        f"Schedules set: {len(schedules)}.",
+    )
 
 
 @vacuum.command("room-properties")
