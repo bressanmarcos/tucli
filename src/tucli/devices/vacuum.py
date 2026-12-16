@@ -42,6 +42,15 @@ SETTINGS = (
     "do_not_disturb",
 )
 
+# Friendly status key for the do-not-disturb window. The value is
+# the raw disturb_time_set frame, exposed undecoded until a capture
+# from the app pins down its layout.
+DISTURB_TIME = "disturb_time"
+
+# Tuya data point code carrying the do-not-disturb window as a raw
+# frame. Semantics undecoded: see DISTURB_TIME.
+DP_DISTURB_TIME_SET = "disturb_time_set"
+
 
 class VacuumProfile(DeviceProfile):
     """Laser robot vacuums."""
@@ -68,7 +77,7 @@ class VacuumProfile(DeviceProfile):
         "device_timer": ("device_timer",),
         "direction": ("direction_control",),
         "do_not_disturb": ("do_not_disturb", "switch_disturb"),
-        "disturb_time": ("disturb_time_set",),
+        DISTURB_TIME: (DP_DISTURB_TIME_SET,),
         "break_clean": ("break_clean",),
         "dust_collection_num": ("dust_collection_num",),
         "dust_collection_switch": ("dust_collection_switch",),
@@ -119,7 +128,7 @@ class VacuumProfile(DeviceProfile):
             "break_clean",
             "customize",
             "do_not_disturb",
-            "disturb_time",
+            DISTURB_TIME,
             "dust_collection",
             "dust_collection_num",
             "edge_brush",

@@ -131,6 +131,8 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"145": True}
     profile.set_dust_collection_num(schema, transport, 2)
     assert transport.writes[-1] == {"37": 2}
+    # "26" is the disturb_time_set point in this fixture; "AAEC"
+    # stands in for its raw, still undecoded frame.
     status = profile.status(
         schema, FakeTransport({"45": True, "145": False, "26": "AAEC"})
     )
