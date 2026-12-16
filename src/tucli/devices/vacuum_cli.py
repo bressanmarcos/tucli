@@ -272,6 +272,24 @@ def vacuum_set_room_properties(
     )
 
 
+@vacuum.command("set-room-order")
+@click.argument("rooms")
+@click.option("--query", default=None, help="Device name or id.")
+@click.pass_obj
+def vacuum_set_room_order(ctx: CLIContext, rooms: str, query: str | None) -> None:
+    """Set global room order, experimental: 5,7,2,1."""
+    try:
+        room_ids = [int(room) for room in rooms.split(",")]
+    except ValueError as error:
+        raise TucliError("rooms must be comma-separated ids") from error
+    ctx.device_action(
+        query,
+        "vacuum",
+        lambda p, s, t: p.set_room_order(s, t, room_ids),
+        f"Room order set: {rooms}.",
+    )
+
+
 @vacuum.command("rooms")
 @click.argument("query", required=False)
 @click.pass_obj
