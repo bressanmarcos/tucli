@@ -42,6 +42,16 @@ SETTINGS = (
     "do_not_disturb",
 )
 
+# Tuya data point code carrying framed binary robot commands:
+# room, spot and zone cleaning, room properties and room order
+# all travel on it as base64 frames built by encode_standard.
+DP_COMMAND_TRANS = "command_trans"
+
+# Command byte, as hex, that sets the global room cleaning order
+# inside a command_trans frame. Experimental: the robot sends no
+# report back, so the layout has no echo confirmation yet.
+CMD_SET_ROOM_ORDER = "26"
+
 # Tuya data point code carrying the cleaning schedule frame. The
 # robot reports schedules on it (command 0x31) and accepts the
 # replacement frame on the same point (command 0x30).
@@ -64,7 +74,7 @@ class VacuumProfile(DeviceProfile):
     categories = ("sd",)
     signature = (
         ("switch_go", "power_go"),
-        ("command_trans",),
+        (DP_COMMAND_TRANS,),
         ("switch_charge",),
     )
     aliases: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -78,7 +88,7 @@ class VacuumProfile(DeviceProfile):
         "cistern": ("cistern",),
         "seek": ("seek",),
         "volume": ("volume_set",),
-        "command_trans": ("command_trans",),
+        DP_COMMAND_TRANS: (DP_COMMAND_TRANS,),
         DP_DEVICE_TIMER: (DP_DEVICE_TIMER,),
         "direction": ("direction_control",),
         "do_not_disturb": ("do_not_disturb", "switch_disturb"),
@@ -481,7 +491,7 @@ class VacuumProfile(DeviceProfile):
         Raises:
             TucliError: When the robot has not reported properties.
         """
-        code = self.code_for(schema, "command_trans")
+        code = self.code_for(schema, DP_COMMAND_TRANS)
         value = transport.get_dps().get(schema.id_for(code))
         properties = decode_room_properties(str(value or ""))
         if properties is None:
@@ -508,7 +518,32 @@ class VacuumProfile(DeviceProfile):
         return self.publish(
             schema,
             transport,
-            {"command_trans": to_dp_base64(encode_room_properties(properties))},
+            {DP_COMMAND_TRANS: to_dp_base64(encode_room_properties(properties))},
+        )
+
+    def set_room_order(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        room_ids: list[int],
+    ) -> Any:
+        """Set the global room cleaning order (experimental).
+
+        The robot does not echo this command back, so there is no
+        read-back confirmation yet.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            room_ids: Room ids in cleaning order.
+
+        Returns:
+            Transport result.
+        """
+        return self.publish(
+            schema,
+            transport,
+            {DP_COMMAND_TRANS: to_dp_base64(encode_room_order(room_ids))},
         )
 
     def clean_rooms(
@@ -604,7 +639,7 @@ class VacuumProfile(DeviceProfile):
         return self.publish(
             schema,
             transport,
-            {"command_trans": to_dp_base64(encode_reset_map())},
+            {DP_COMMAND_TRANS: to_dp_base64(encode_reset_map())},
         )
 
     def map_rooms(
@@ -656,7 +691,7 @@ class VacuumProfile(DeviceProfile):
     ) -> Any:
         steps = [
             {
-                schema.id_for(self.code_for(schema, "command_trans")): to_dp_base64(
+                schema.id_for(self.code_for(schema, DP_COMMAND_TRANS)): to_dp_base64(
                     command_hex
                 )
             },
@@ -904,6 +939,30 @@ def decode_room_properties(value: str) -> list[dict[str, Any]] | None:
             }
         )
     return properties
+
+
+def encode_room_order(room_ids: list[int]) -> str:
+    """Encode the global room order command (0x26, experimental).
+
+    Payload is the room count followed by room ids in order. The
+    robot sends no report for this command, so the layout is not
+    confirmed by an echo yet.
+
+    Args:
+        room_ids: Room ids in cleaning order.
+
+    Returns:
+        Framed command as hex text.
+
+    Raises:
+        TucliError: For empty or duplicated room ids.
+    """
+    if not room_ids:
+        raise TucliError("at least one room is required")
+    if len(set(room_ids)) != len(room_ids):
+        raise TucliError("room ids must not repeat")
+    data = f"{len(room_ids):02x}" + "".join(f"{room & 0xFF:02x}" for room in room_ids)
+    return encode_standard(CMD_SET_ROOM_ORDER, data)
 
 
 def encode_spot_clean(
