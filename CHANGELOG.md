@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.16.0 (2026-12-31)
+
+### Features
+
+- **vacuum**: Experimental global room order
+  ([`aadc51a`](https://github.com/bressanmarcos/tucli/commit/aadc51a67305f5f783a669b6e194805a9eccc524))
+
+
 ## v0.15.0 (2026-12-31)
 
 ### Bug Fixes
