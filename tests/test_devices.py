@@ -164,7 +164,7 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"15": "qgAMIgIBAwIBAQICAQEBMw=="}
     report = FakeTransport({"15": "qgAMIwIBAwIBAQICAQEBNA=="})
     properties = profile.room_properties(schema, report)["rooms"]
-    timer = "qgAlMf0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqs="
+    timer = "qgAlMf0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqo="
     schedules = profile.schedules(schema, FakeTransport({"32": timer}))["schedules"]
     assert schedules[0]["days"] == ["sat"]
     assert schedules[0]["time"] == "15:00"
@@ -179,6 +179,11 @@ def test_vacuum_clean_rooms_sequence():
     assert transport.writes[-1] == {"15": "qgAFJgMFBwI3"}
     with pytest.raises(TucliError):
         profile.set_room_order(schema, transport, [5, 5])
+    profile.set_schedules(schema, transport, schedules)
+    # Same captured frame as the report above, with the write
+    # command byte 0x30 in place of the report byte 0x31.
+    written = transport.writes[-1]["32"]
+    assert written == "qgAlMP0DASAPAAAAAgEBAV8HKAUCBwsIBQACAQEAQQ8rAgIIAAICAqo="
     assert properties[0]["suction"] == "strong"
     assert properties[1]["cistern"] == "low"
 
@@ -312,6 +317,26 @@ def test_local_transport_with_fake_device():
 def test_decode_map_rooms_empty():
     assert decode_map_rooms(b"") == []
     assert decode_map_rooms(b"<html>") == []
+
+
+def test_decode_map_rooms_header_offsets():
+    # Version 2 header (24 bytes): version, map id, stable flag,
+    # width, height, origin, resolution, charge position, then the
+    # uncompressed and compressed body sizes. Width and height sit
+    # right after the stable flag, not two bytes later.
+    import lz4.block
+
+    pixels = bytes(4)  # 2x2 grid
+    room = bytearray(47)
+    room[1] = 7  # room id, big-endian
+    name = b"Sala"
+    room[26] = len(name)
+    room[27 : 27 + len(name)] = name
+    plain = pixels + bytes([0, 1]) + bytes(room)
+    compressed = lz4.block.compress(plain, store_size=False)
+    header = bytes([2]) + bytes(3) + bytes([0, 2, 0, 2]) + bytes(10)
+    header += len(plain).to_bytes(4, "big") + len(compressed).to_bytes(2, "big")
+    assert decode_map_rooms(header + compressed) == [{"room_id": 7, "name": "Sala"}]
 
 
 def detail(category="sd", dps=None):

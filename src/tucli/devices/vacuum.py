@@ -52,6 +52,20 @@ DP_COMMAND_TRANS = "command_trans"
 # report back, so the layout has no echo confirmation yet.
 CMD_SET_ROOM_ORDER = "26"
 
+# Tuya data point code carrying the cleaning schedule frame. The
+# robot reports schedules on it (command 0x31) and accepts the
+# replacement frame on the same point (command 0x30).
+DP_DEVICE_TIMER = "device_timer"
+
+# Command byte, as hex, that writes cleaning schedules inside the
+# device_timer frame. Its report counterpart is 0x31, decoded by
+# decode_schedules.
+CMD_WRITE_SCHEDULES = "30"
+
+# UTC offset in hours stored in the schedule frame when the caller
+# does not say otherwise: America/Sao_Paulo, no daylight saving.
+DEFAULT_TIMEZONE_OFFSET = -3
+
 
 class VacuumProfile(DeviceProfile):
     """Laser robot vacuums."""
@@ -75,7 +89,7 @@ class VacuumProfile(DeviceProfile):
         "seek": ("seek",),
         "volume": ("volume_set",),
         DP_COMMAND_TRANS: (DP_COMMAND_TRANS,),
-        "device_timer": ("device_timer",),
+        DP_DEVICE_TIMER: (DP_DEVICE_TIMER,),
         "direction": ("direction_control",),
         "do_not_disturb": ("do_not_disturb", "switch_disturb"),
         "break_clean": ("break_clean",),
@@ -430,12 +444,34 @@ class VacuumProfile(DeviceProfile):
         Raises:
             TucliError: When no schedule frame was reported.
         """
-        code = self.code_for(schema, "device_timer")
+        code = self.code_for(schema, DP_DEVICE_TIMER)
         value = transport.get_dps().get(schema.id_for(code))
         schedules = decode_schedules(str(value or ""))
         if schedules is None:
             raise TucliError("robot has not reported schedules yet")
         return {"schedules": schedules}
+
+    def set_schedules(
+        self,
+        schema: DeviceSchema,
+        transport: Transport,
+        schedules: list[dict[str, Any]],
+        *,
+        timezone_offset: int = DEFAULT_TIMEZONE_OFFSET,
+    ) -> Any:
+        """Replace the cleaning schedules.
+
+        Args:
+            schema: Device schema.
+            transport: Transport to execute on.
+            schedules: Mappings as returned by :meth:`schedules`.
+            timezone_offset: UTC offset in hours stored in the frame.
+
+        Returns:
+            Transport result.
+        """
+        frame = encode_schedules(schedules, timezone_offset=timezone_offset)
+        return self.publish(schema, transport, {DP_DEVICE_TIMER: to_dp_base64(frame)})
 
     def room_properties(
         self,
@@ -678,10 +714,12 @@ def decode_map_rooms(data: bytes) -> list[dict[str, Any]]:
         return []
     hexd = data.hex()
     version = int(hexd[0:2], 16)
+    # Header layout in hex chars: version (2), map id (4), stable
+    # flag (2), then width and height as 4-char big-endian values.
     header_len = 52 if version == 3 else 48
     header = hexd[:header_len]
-    width = int(header[10:14], 16)
-    height = int(header[14:18], 16)
+    width = int(header[8:12], 16)
+    height = int(header[12:16], 16)
     before = int(header[header_len - 12 : header_len - 4], 16)
     after = int(header[header_len - 4 : header_len], 16)
     if width <= 0 or height <= 0:
@@ -784,6 +822,57 @@ def decode_schedules(value: str) -> list[dict[str, Any]] | None:
             }
         )
     return schedules
+
+
+def encode_schedules(
+    schedules: list[dict[str, Any]], *, timezone_offset: int = DEFAULT_TIMEZONE_OFFSET
+) -> str:
+    """Encode cleaning schedules for device_timer (0x30).
+
+    Inverse of :func:`decode_schedules`, with the write command byte.
+    The frame carries the UTC offset byte, the schedule count, then
+    one record per schedule.
+
+    Args:
+        schedules: Mappings with ``enabled``, ``days``, ``time``,
+            ``room_ids``, ``suction``, ``cistern``, ``clean_mode``
+            and ``sweep_count``.
+        timezone_offset: UTC offset in hours, -12 to 14.
+
+    Returns:
+        Framed command as hex text.
+
+    Raises:
+        TucliError: For an unknown day, level or bad time.
+    """
+    if not -12 <= timezone_offset <= 14:
+        raise TucliError("timezone offset must be between -12 and 14")
+    data = f"{timezone_offset & 0xFF:02x}{len(schedules):02x}"
+    for schedule in schedules:
+        mask = 0
+        for day in schedule.get("days", []):
+            if day not in WEEKDAYS:
+                raise TucliError(f"day must be one of: {', '.join(WEEKDAYS)}")
+            mask |= 1 << WEEKDAYS.index(day)
+        hour, _, minute = str(schedule.get("time", "")).partition(":")
+        if not (
+            hour.isdigit()
+            and minute.isdigit()
+            and 0 <= int(hour) <= 23
+            and 0 <= int(minute) <= 59
+        ):
+            raise TucliError("time must be HH:MM")
+        rooms = [int(room) for room in schedule.get("room_ids", [])]
+        data += (
+            f"{1 if schedule.get('enabled', True) else 0:02x}{mask:02x}"
+            f"{int(hour):02x}{int(minute):02x}{len(rooms):02x}"
+            + "".join(f"{room & 0xFF:02x}" for room in rooms)
+            + f"{int(schedule.get('clean_mode', 0)) & 0xFF:02x}"
+            f"{_level_byte(schedule.get('suction'), SUCTION_LEVELS)}"
+            f"{_level_byte(schedule.get('cistern'), CISTERN_LEVELS)}"
+            f"{int(schedule.get('sweep_count', 1)) & 0xFF:02x}"
+        )
+    return encode_standard(CMD_WRITE_SCHEDULES, data)
 
 
 def encode_room_properties(properties: list[dict[str, Any]]) -> str:
