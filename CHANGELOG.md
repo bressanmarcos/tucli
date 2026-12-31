@@ -2,6 +2,29 @@
 
 <!-- version list -->
 
+## v0.15.0 (2026-12-31)
+
+### Bug Fixes
+
+- **vacuum**: Read map width and height at the right header offset
+  ([`8c2c89f`](https://github.com/bressanmarcos/tucli/commit/8c2c89fec217f4f98449360648641d56965adb74))
+
+### Build System
+
+- **deps**: Bump tinytuya
+  ([`667c241`](https://github.com/bressanmarcos/tucli/commit/667c241af36b3c5dd709ba01b236476692c78f98))
+
+### Features
+
+- **vacuum**: Write cleaning schedules
+  ([`1fc4732`](https://github.com/bressanmarcos/tucli/commit/1fc4732b5c4a5a247cd45c1c65de051ddf706c9d))
+
+### Refactoring
+
+- **vacuum**: Name schedule frame constants
+  ([`b107a05`](https://github.com/bressanmarcos/tucli/commit/b107a05e9b13b25550ea85853d0dd7307e483d1f))
+
+
 ## v0.14.0 (2026-12-15)
 
 ### Features
